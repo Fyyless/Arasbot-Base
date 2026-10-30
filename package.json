@@ -1,0 +1,23 @@
+{
+  "name": "arasbot",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Base WhatsApp Bot Zapo-JS Minimalis",
+  "main": "index.js",
+  "scripts": {
+    "start": "node --expose-gc index.js"
+  },
+  "dependencies": {
+    "@zapo-js/media-utils": "latest",
+    "@zapo-js/native": "latest",
+    "@zapo-js/store-sqlite": "latest",
+    "better-sqlite3": "latest",
+    "chalk": "latest",
+    "file-type": "latest",
+    "fluent-ffmpeg": "latest",
+    "qrcode-terminal": "latest",
+    "sharp": "latest",
+    "undici": "^8.12.3",
+    "zapo-js": "latest"
+  }
+}

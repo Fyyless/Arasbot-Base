@@ -1,0 +1,90 @@
+// plugins/tools/isbot2.js
+
+import { analyzeMessageBot, formatIsBot1 } from '../../lib/isBot.js'
+import {
+  startCaptchaChallenge,
+  generateCaptchaCode,
+  generateCaptchaImage
+} from '../../lib/captcha.js'
+
+export default {
+  command: 'isbot2',
+  alias: ['cekbot2', 'botcheck2'],
+  category: 'tools',
+  description: 'Mendeteksi apakah pengirim pesan menggunakan bot WhatsApp (Model Scoring Bobot).',
+  onlyOwner: true,
+
+  async execute(m, { sock }) {
+    const targetMsg = m.quoted ? m.quoted : m
+    const result = analyzeMessageBot(targetMsg)
+
+    if (!result) {
+      return m.reply('Hmph! Gagal menganalisa pesan target tahu! 😤💢')
+    }
+
+    const formatted = formatIsBot1(result)
+    const mentions = result.sender ? [result.sender] : []
+
+    // 1. Kirim hasil diagnosa teks bobot terlebih dahulu
+    await m.reply(formatted, { mentions })
+
+    // 2. KHUSUS ISBOT2: Meskipun "Sedang" (totalBobot > 0), target TETAP KENA tantangan!
+    // Hanya yang benar-benar Rendah (0 Poin / Manusia Murni) yang lolos tanpa captcha.
+    const shouldChallenge = result.isBot || result.keyakinan === '🟡 Sedang' || result.totalBobot > 0
+    if (!shouldChallenge) {
+      return
+    }
+
+    // 3. MULAI TANTANGAN CAPTCHA 30 DETIK + KICK
+    const targetSender = result.sender
+    const targetMention = targetSender ? `@${targetSender.split('@')[0].split(':')[0]}` : 'kamu'
+
+    if (m.isGroup && targetSender) {
+      // Cek apakah target adalah admin di grup atau owner
+      const isTargetAdmin = m.participants?.some(
+        (p) =>
+          (p.id === targetSender || p.jid === targetSender) &&
+          (p.admin === 'admin' || p.admin === 'superadmin')
+      )
+
+      if (isTargetAdmin) {
+        return m.reply(
+          `_Hmph! Target ${targetMention} memiliki anomali/terdeteksi bot (${result.keyakinan}), tapi dia admin grup jadi nggak bisa aku pasangi timer kick! 😤_`,
+          { mentions: [targetSender] }
+        )
+      }
+
+      // Mulai Tantangan Captcha 30 Detik (Sama persis seperti AntiBot grup)
+      return startCaptchaChallenge({
+        sock,
+        chat: m.chat,
+        sender: targetSender,
+        mention: targetMention,
+        indicators: result.indikator,
+        quote: m.raw
+      })
+    } else {
+      // Jika di private chat / DM: kirim kartu captcha visual tanpa kick
+      const code = generateCaptchaCode(5)
+      const captchaBuf = await generateCaptchaImage(code).catch(() => null)
+
+      if (captchaBuf && sock?.message?.send) {
+        const captchaCaption =
+          `🚨 *TANTANGAN VERIFIKASI ANTIBOT* 🤖💢\n\n` +
+          `Hmph! ${targetMention} terdeteksi memiliki indikator mencurigakan (${result.keyakinan})!\n` +
+          `Kalau kamu ngaku manusia asli, coba selesaikan *Verifikasi Antibot* pada gambar di atas!\n\n` +
+          `📝 *Instruksi:* Ketik 5 karakter yang ada di gambar Verifikasi Antibot!\n\n` +
+          `_Buktikan kalau kamu bukan bot liar, baka! 😤💨_`
+
+        return sock.message.send(m.chat, {
+          type: 'image',
+          media: captchaBuf,
+          caption: captchaCaption
+        }, {
+          quote: m.raw,
+          mentions
+        })
+      }
+    }
+  }
+}

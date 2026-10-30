@@ -1,0 +1,140 @@
+// src/messageHandler.js
+
+import chalk from 'chalk'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { serializeMessage, logPesanMasuk, extractIdentityPair } from '../handler.js'
+import { loadPlugins, watchPlugins } from '../lib/loadPlugins.js'
+import { checkCooldown } from '../lib/cooldown.js'
+import { reportError } from '../lib/errorReporter.js'
+import { saveOrUpdateContact } from '../db/contacts.js'
+import { config } from '../settings.js'
+import { isGroupFeatureEnabled } from '../db/group.js'
+import { getGroupMetadata, getCachedGroupMetadata } from '../db/groupCache.js'
+import { handleGroupMessage } from './groupHandler.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const PLUGINS_DIR = path.join(__dirname, '..', 'plugins')
+
+const handledCommandIds = new Set()
+const MAX_HANDLED_COMMANDS = 1000
+
+function claimCommand(id) {
+  if (!id || handledCommandIds.has(id)) return false
+  handledCommandIds.add(id)
+  if (handledCommandIds.size > MAX_HANDLED_COMMANDS) {
+    handledCommandIds.delete(handledCommandIds.values().next().value)
+  }
+  return true
+}
+
+function extractArgs(m) {
+  if (!m.command) return []
+  const stripped = m.text.slice(m.prefix.length + m.command.length).trim()
+  return stripped ? stripped.split(/\s+/) : []
+}
+
+async function processCommand(m, sock) {
+  if (!m.command) return
+
+  const plugin = global.plugins?.get(m.command)
+  if (!plugin) return
+
+  // Mode Self
+  if (config.self && !m.isOwner) return
+
+  // Validasi Cooldown / Anti-Spam
+  const { onCooldown, remainingMs } = checkCooldown(m.sender, plugin, m.isOwner)
+  if (onCooldown) {
+    const seconds = (remainingMs / 1000).toFixed(1)
+    const cooldownTemplate = config.pesan.cooldown || 'Tolong jangan spam ya! Tunggu %s detik lagi... ⏳'
+    return m.reply(cooldownTemplate.replace('%s', seconds))
+  }
+
+  // Validasi Hak Akses
+  if ((plugin.onlyOwner || plugin.ownerOnly) && !m.isOwner) return m.reply(config.pesan.ownerOnly)
+  if ((plugin.onlyGroup || plugin.groupOnly) && !m.isGroup) return m.reply(config.pesan.groupOnly)
+  if ((plugin.onlyPrivate || plugin.privateOnly) && m.isGroup) return m.reply(config.pesan.privateOnly)
+
+  if (m.isGroup) {
+    if (!getCachedGroupMetadata(m.chat)) {
+      await getGroupMetadata(m.chat, sock).catch(() => null)
+    }
+
+    // Fitur OnlyAdmin grup: hanya admin grup & owner yang bisa eksekusi command bot
+    if (isGroupFeatureEnabled(m.chat, 'onlyadmin') && !m.isAdmin && !m.isOwner) {
+      return
+    }
+
+    if ((plugin.onlyAdmin || plugin.adminOnly) && !m.isAdmin && !m.isOwner) {
+      return m.reply(config.pesan.adminOnly)
+    }
+
+    if ((plugin.onlyBotAdmin || plugin.botAdminOnly) && !m.isBotAdmin) {
+      return m.reply(config.pesan.botAdmin)
+    }
+  }
+
+  const args = extractArgs(m)
+  m.args = args
+
+  console.log(chalk.magenta(`[CMD] -> .${m.command} ${args.join(' ')}`.trim()))
+
+  if (plugin.wait) {
+    await m.reply(config.pesan.wait)
+  }
+
+  const context = { sock, args, plugins: global.plugins }
+
+  let typingInterval = null
+  if (plugin.typing) {
+    await sock.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
+    typingInterval = setInterval(() => {
+      sock.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
+    }, 8000)
+  }
+
+  try {
+    await plugin.execute(m, context)
+  } catch (err) {
+    await reportError(sock, m, err, m.command)
+  } finally {
+    if (typingInterval) {
+      clearInterval(typingInterval)
+      await sock.presence.sendChatstate(m.chat, { state: 'paused' }).catch(() => {})
+    }
+  }
+}
+
+export async function messageHandler(sock) {
+  const { temp: loadedPlugins } = await loadPlugins(PLUGINS_DIR)
+  global.plugins = loadedPlugins
+  watchPlugins(PLUGINS_DIR)
+
+  sock.on('message', async (event) => {
+    // Simpan relasi LID <-> Nomor HP kontak secara otomatis
+    const { lidJid, pnJid } = extractIdentityPair(event.key)
+    if (lidJid && pnJid) {
+      saveOrUpdateContact({ lidJid, pnJid, pushName: event.pushName })
+    }
+
+    const m = serializeMessage(event, sock)
+    if (!m) return
+
+    logPesanMasuk(m)
+
+    if (m.isGroup) {
+      getGroupMetadata(m.chat, sock).catch(() => {})
+
+      const isViolated = await handleGroupMessage(m, sock).catch((err) => {
+        console.error(chalk.red('[GROUP HANDLER] Error:'), err?.message || err)
+        return false
+      })
+      if (isViolated) return
+    }
+
+    if (m.command && claimCommand(m.id)) {
+      await processCommand(m, sock)
+    }
+  })
+}
