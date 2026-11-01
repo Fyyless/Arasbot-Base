@@ -94,7 +94,7 @@ export async function handleGroupMessage(m, sock) {
     try {
       await sock.message.send(replyJid, {
         type: 'revoke',
-        target: {
+        target: m.raw || m.key || {
           remoteJid: replyJid,
           id: m.id,
           fromMe: false,
@@ -123,13 +123,13 @@ export async function handleGroupMessage(m, sock) {
     try {
       await sock.message.send(replyJid, {
         type: 'reaction',
-        target: {
+        target: m.raw || m.key || {
           remoteJid: replyJid,
           id: m.id,
           fromMe: m.isFromMe,
           participant: m.key?.participant || sender
         },
-        reaction: emoji
+        emoji
       })
       return true
     } catch (err) {

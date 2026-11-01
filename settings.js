@@ -5,7 +5,7 @@ export const settings = {
   ownerName: 'Les',
   owner: '6282230763702', // Ganti dengan nomor WhatsApp kamu
   prefixes: ['.', '#', '!', '/'],
-  noprefix: true, // Jika true, bot bisa merespon tanpa prefix
+  noprefix: false, // Jika true, bot bisa merespon tanpa prefix
   self: false, // Jika true, bot hanya merespon owner
 
   // Anti-spam / Cooldown per command (milidetik)
@@ -18,7 +18,7 @@ export const settings = {
   // Konfigurasi koneksi
   usePairingCode: true,
   customPairing: '', // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
-  botNumber: '6285124961927', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
+  botNumber: '6282359613490', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
 
   // Template pesan respon (Persona Tsundere)
   pesan: {
