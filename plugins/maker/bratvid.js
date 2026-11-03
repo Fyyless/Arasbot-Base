@@ -27,9 +27,6 @@ export default {
     try {
       const apiUrl = `https://api.arasbot.my.id/api/maker/bratvid?text=${encodeURIComponent(text)}&format=gif&raw=true`
       const res = await fetch(apiUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Arasbot/1.0'
-        },
         signal: AbortSignal.timeout(30000)
       })
 
@@ -55,3 +52,4 @@ export default {
     }
   }
 }
+
