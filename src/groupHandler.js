@@ -143,7 +143,7 @@ export async function handleGroupMessage(m, sock) {
     return true
   }
 
-  // 2. AntiBot Pro (Deteksi Multi-Layer Bot Asing dengan Verifikasi Captcha 30 Detik)
+  // 2. AntiBot Pro (Deteksi Multi-Layer Bot Asing dengan Verifikasi Captcha 45 Detik)
   if (isGroupFeatureEnabled(replyJid, 'antibot') && !m.isAdmin && !m.isOwner && !m.isFromMe) {
     if (!isRecentlyVerified(replyJid, sender)) {
       const botAnalysis = analyzeMessageBot(m)

@@ -35,7 +35,7 @@ export default {
       return
     }
 
-    // 3. MULAI TANTANGAN CAPTCHA 30 DETIK + KICK
+    // 3. MULAI TANTANGAN CAPTCHA 45 DETIK + KICK
     const targetSender = result.sender
     const targetMention = targetSender ? `@${targetSender.split('@')[0].split(':')[0]}` : 'kamu'
 
@@ -57,7 +57,7 @@ export default {
       const rawTargetPart = targetMsg?.key?.participant || targetMsg?.rawParticipant || targetSender
       const targetDeviceId = String(rawTargetPart).split('@')[0]?.split(':')[1] || '0'
 
-      // Mulai Tantangan Captcha 30 Detik (Sama persis seperti AntiBot grup)
+      // Mulai Tantangan Captcha 45 Detik (Sama persis seperti AntiBot grup)
       return startCaptchaChallenge({
         sock,
         chat: m.chat,
@@ -77,8 +77,8 @@ export default {
           `🚨 *TANTANGAN VERIFIKASI ANTIBOT* 🤖💢\n\n` +
           `Hmph! ${targetMention} terdeteksi memiliki indikator mencurigakan (${result.keyakinan})!\n` +
           `Kalau kamu ngaku manusia asli, coba selesaikan *Verifikasi Antibot* pada gambar di atas!\n\n` +
-          `💡 *Cara Jawab:* Ketik \`.imnotbot <code>\` (8 karakter pada gambar)\n` +
-          `📱 *Device ID:* \`${targetDeviceId}\`\n\n` +
+          `💡 *Cara Jawab:* Ketik .imnotbot <code> (8 karakter pada gambar)\n` +
+          `📱 *Device ID:* ${targetDeviceId}\n\n` +
           `_Buktikan kalau kamu bukan bot liar, baka! 😤💨_`
 
         return sock.message.send(m.chat, {
