@@ -1,7 +1,6 @@
 // plugins/maker/brat.js
 
 import { convertToSticker } from '../../lib/exif.js'
-import { config } from '../../settings.js'
 
 export default {
   command: 'brat',
@@ -36,10 +35,7 @@ export default {
 
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
-      const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer, {
-        packname: config.sticker?.packname || config.botName || 'Arasbot',
-        author: config.sticker?.author || config.ownerName || 'Les'
-      })
+      const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer)
 
       await sock.message.send(m.chat, {
         type: 'sticker',

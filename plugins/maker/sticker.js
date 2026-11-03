@@ -1,7 +1,6 @@
 // plugins/maker/sticker.js
 
 import { convertToSticker } from '../../lib/exif.js'
-import { config } from '../../settings.js'
 
 export default {
   command: 'sticker',
@@ -29,8 +28,8 @@ export default {
     }
 
     const { buffer: stickerBuffer, isAnimated } = await convertToSticker(mediaBuffer, {
-      packname: packname || config.sticker?.packname,
-      author: author || config.sticker?.author
+      packname,
+      author
     })
 
     await sock.message.send(m.chat, {

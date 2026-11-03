@@ -1,7 +1,6 @@
 // plugins/maker/emojimix.js
 
 import { convertToSticker } from '../../lib/exif.js'
-import { config } from '../../settings.js'
 
 function extractTwoEmojis(str) {
   if (!str) return null
@@ -62,7 +61,6 @@ export default {
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer, {
-        packname: config.sticker?.packname || config.botName || 'Arasbot',
         author: `${emoji1} + ${emoji2}`
       })
 

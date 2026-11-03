@@ -1,7 +1,6 @@
 // plugins/maker/qc.js
 
 import { convertToSticker } from '../../lib/exif.js'
-import { config } from '../../settings.js'
 
 const VALID_COLORS = [
   'pink', 'blue', 'red', 'green', 'yellow', 'purple', 'darkblue',
@@ -81,8 +80,7 @@ export default {
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer, {
-        packname: config.sticker?.packname || config.botName || 'Arasbot',
-        author: username || config.sticker?.author || 'Les'
+        author: username
       })
 
       await sock.message.send(m.chat, {
