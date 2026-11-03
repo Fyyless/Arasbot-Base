@@ -114,7 +114,7 @@ export async function messageHandler(sock) {
   sock.on('message', async (event) => {
     // 1. Filter Pesan Usang / Basi (Maksimal 1 Jam / 3600 Detik)
     // Mencegah bot membalas tumpukan pesan lama dari offline queue saat baru dinyalakan setelah offline berhari-hari.
-    const maxAge = config.maxMessageAgeSeconds || 3600
+    const MAX_MESSAGE_AGE = 3600 // 1 Jam
     const rawTimestamp =
       event.timestampSeconds ??
       event.messageTimestamp ??
@@ -127,7 +127,7 @@ export async function messageHandler(sock) {
 
     if (Number.isFinite(messageTimestamp) && messageTimestamp > 0) {
       const now = Math.floor(Date.now() / 1000)
-      if (now - messageTimestamp > maxAge) {
+      if (now - messageTimestamp > MAX_MESSAGE_AGE) {
         // Langsung lewati: tidak diproses, tidak disimpan, tidak dibalas (hemat RAM & cegah spam)
         return
       }

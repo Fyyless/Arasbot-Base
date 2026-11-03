@@ -10,9 +10,6 @@ export const settings = {
 
   // Anti-spam / Cooldown per command (milidetik)
   cooldownMs: 3000,
-
-  // Maksimal umur pesan yang diproses (detik). Pesan lebih dari 1 jam (misal saat bot offline 3 hari) diabaikan
-  maxMessageAgeSeconds: 3600,
   
 
   // Lapor otomatis ke WhatsApp owner jika ada fitur/plugin yang error
