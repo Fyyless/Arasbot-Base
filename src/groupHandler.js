@@ -150,13 +150,19 @@ export async function handleGroupMessage(m, sock) {
       if (botAnalysis?.isBot) {
         await deleteMessage()
 
+        const targetDeviceId =
+          m.key?.participant?.split('@')[0]?.split(':')[1] ||
+          m.raw?.key?.participant?.split('@')[0]?.split(':')[1] ||
+          '0'
+
         const challengeStarted = await startCaptchaChallenge({
           sock,
           chat: replyJid,
           sender,
           mention,
           indicators: botAnalysis.indikator,
-          quote: packHandler
+          quote: m.raw || packHandler,
+          deviceId: targetDeviceId
         })
 
         if (!challengeStarted) {

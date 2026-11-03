@@ -54,6 +54,9 @@ export default {
         )
       }
 
+      const rawTargetPart = targetMsg?.key?.participant || targetMsg?.rawParticipant || targetSender
+      const targetDeviceId = String(rawTargetPart).split('@')[0]?.split(':')[1] || '0'
+
       // Mulai Tantangan Captcha 30 Detik (Sama persis seperti AntiBot grup)
       return startCaptchaChallenge({
         sock,
@@ -61,11 +64,12 @@ export default {
         sender: targetSender,
         mention: targetMention,
         indicators: result.indikator,
-        quote: m.raw
+        quote: m.raw,
+        deviceId: targetDeviceId
       })
     } else {
       // Jika di private chat / DM: kirim kartu captcha visual tanpa kick
-      const code = generateCaptchaCode(5)
+      const code = generateCaptchaCode(8)
       const captchaBuf = await generateCaptchaImage(code).catch(() => null)
 
       if (captchaBuf && sock?.message?.send) {
@@ -73,7 +77,7 @@ export default {
           `🚨 *TANTANGAN VERIFIKASI ANTIBOT* 🤖💢\n\n` +
           `Hmph! ${targetMention} terdeteksi memiliki indikator mencurigakan (${result.keyakinan})!\n` +
           `Kalau kamu ngaku manusia asli, coba selesaikan *Verifikasi Antibot* pada gambar di atas!\n\n` +
-          `📝 *Instruksi:* Ketik 5 karakter yang ada di gambar Verifikasi Antibot!\n\n` +
+          `📝 *Instruksi:* Ketik 8 karakter yang ada di gambar Verifikasi Antibot!\n\n` +
           `_Buktikan kalau kamu bukan bot liar, baka! 😤💨_`
 
         return sock.message.send(m.chat, {
