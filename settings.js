@@ -10,6 +10,9 @@ export const settings = {
 
   // Anti-spam / Cooldown per command (milidetik)
   cooldownMs: 3000,
+
+  // Maksimal umur pesan yang diproses (detik). Pesan lebih dari 1 jam (misal saat bot offline 3 hari) diabaikan
+  maxMessageAgeSeconds: 3600,
   
 
   // Lapor otomatis ke WhatsApp owner jika ada fitur/plugin yang error
@@ -17,8 +20,8 @@ export const settings = {
 
   // Konfigurasi koneksi
   usePairingCode: true,
-  customPairing: '', // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
-  botNumber: '6282359613490', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
+  customPairing: 'DEVLESEX', // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
+  botNumber: '6285124961927', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
 
   // Template pesan respon (Persona Tsundere)
   pesan: {

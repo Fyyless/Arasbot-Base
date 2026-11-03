@@ -213,6 +213,18 @@ export function serializeMessage(event, sock) {
     event.message?.extendedTextMessage?.contextInfo
   const { prefix, command } = extractCommand(text)
 
+  const rawTimestamp =
+    event.timestampSeconds ??
+    event.messageTimestamp ??
+    event.raw?.messageTimestamp
+  const messageTimestamp =
+    typeof rawTimestamp === 'object' && rawTimestamp !== null
+      ? Number(rawTimestamp.low ?? rawTimestamp)
+      : Number(rawTimestamp)
+  const timestamp = Number.isFinite(messageTimestamp) && messageTimestamp > 0
+    ? messageTimestamp
+    : Math.floor(Date.now() / 1000)
+
   const m = {
     raw: event,
     key: event.key,
@@ -223,6 +235,8 @@ export function serializeMessage(event, sock) {
     isGroup: event.key?.isGroup ?? false,
     isOwner,
     isFromMe: event.key?.fromMe ?? false,
+    timestamp,
+    timestampSeconds: timestamp,
 
     type: messageType,
     text,

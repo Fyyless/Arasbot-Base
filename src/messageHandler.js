@@ -112,6 +112,27 @@ export async function messageHandler(sock) {
   watchPlugins(PLUGINS_DIR)
 
   sock.on('message', async (event) => {
+    // 1. Filter Pesan Usang / Basi (Maksimal 1 Jam / 3600 Detik)
+    // Mencegah bot membalas tumpukan pesan lama dari offline queue saat baru dinyalakan setelah offline berhari-hari.
+    const maxAge = config.maxMessageAgeSeconds || 3600
+    const rawTimestamp =
+      event.timestampSeconds ??
+      event.messageTimestamp ??
+      event.raw?.messageTimestamp
+
+    const messageTimestamp =
+      typeof rawTimestamp === 'object' && rawTimestamp !== null
+        ? Number(rawTimestamp.low ?? rawTimestamp)
+        : Number(rawTimestamp)
+
+    if (Number.isFinite(messageTimestamp) && messageTimestamp > 0) {
+      const now = Math.floor(Date.now() / 1000)
+      if (now - messageTimestamp > maxAge) {
+        // Langsung lewati: tidak diproses, tidak disimpan, tidak dibalas (hemat RAM & cegah spam)
+        return
+      }
+    }
+
     // Simpan relasi LID <-> Nomor HP kontak secara otomatis
     const { lidJid, pnJid } = extractIdentityPair(event.key)
     if (lidJid && pnJid) {
