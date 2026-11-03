@@ -1,11 +1,11 @@
-// plugins/tools/sticker.js
+// plugins/maker/sticker.js
 
 import { convertToSticker } from '../../lib/exif.js'
 
 export default {
   command: 'sticker',
   alias: ['s', 'stiker'],
-  category: 'tools',
+  category: 'maker',
   description: 'Mengubah gambar atau video menjadi stiker WhatsApp dengan metadata EXIF.',
 
   async execute(m, { sock, args }) {
