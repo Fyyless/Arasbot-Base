@@ -77,7 +77,8 @@ export default {
           `🚨 *TANTANGAN VERIFIKASI ANTIBOT* 🤖💢\n\n` +
           `Hmph! ${targetMention} terdeteksi memiliki indikator mencurigakan (${result.keyakinan})!\n` +
           `Kalau kamu ngaku manusia asli, coba selesaikan *Verifikasi Antibot* pada gambar di atas!\n\n` +
-          `📝 *Instruksi:* Ketik 8 karakter yang ada di gambar Verifikasi Antibot!\n\n` +
+          `💡 *Cara Jawab:* Ketik \`.imnotbot <code>\` (8 karakter pada gambar)\n` +
+          `📱 *Device ID:* \`${targetDeviceId}\`\n\n` +
           `_Buktikan kalau kamu bukan bot liar, baka! 😤💨_`
 
         return sock.message.send(m.chat, {
