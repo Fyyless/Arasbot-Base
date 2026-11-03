@@ -62,7 +62,7 @@ export default {
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer, {
-        packname: config.botName || 'Arasbot',
+        packname: config.sticker?.packname || config.botName || 'Arasbot',
         author: `${emoji1} + ${emoji2}`
       })
 

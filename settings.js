@@ -15,6 +15,12 @@ export const settings = {
   // Lapor otomatis ke WhatsApp owner jika ada fitur/plugin yang error
   reportErrorToOwner: true,
 
+  // Metadata Stiker WhatsApp (EXIF Watermark)
+  sticker: {
+    packname: 'Arasbot',
+    author: 'Les'
+  },
+
   // Konfigurasi koneksi
   usePairingCode: true,
   customPairing: 'DEVLESEX', // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan

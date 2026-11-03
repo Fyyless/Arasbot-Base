@@ -37,8 +37,8 @@ export default {
       const gifBuffer = Buffer.from(await res.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(gifBuffer, {
-        packname: config.botName || 'Arasbot',
-        author: config.ownerName || 'LeseX'
+        packname: config.sticker?.packname || config.botName || 'Arasbot',
+        author: config.sticker?.author || config.ownerName || 'Les'
       })
 
       await sock.message.send(m.chat, {

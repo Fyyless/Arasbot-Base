@@ -81,8 +81,8 @@ export default {
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer, {
-        packname: config.botName || 'Arasbot',
-        author: username
+        packname: config.sticker?.packname || config.botName || 'Arasbot',
+        author: username || config.sticker?.author || 'Les'
       })
 
       await sock.message.send(m.chat, {
