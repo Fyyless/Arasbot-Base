@@ -6,7 +6,7 @@ import { createStore, WaClient } from 'zapo-js'
 import { createSqliteStore } from '@zapo-js/store-sqlite'
 import { createMediaProcessor } from '@zapo-js/media-utils'
 import { attachWrappers } from '../lib/wrapper.js'
-import { installSelectiveGroupRelay } from '../lib/selectiveRelay.js'
+import { installSelectiveGroupRelay } from '../lib/sendPrivateRelay.js'
 import crmstore from '../lib/crmstore.js'
 
 global.crmstore = crmstore
