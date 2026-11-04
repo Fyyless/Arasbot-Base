@@ -39,7 +39,10 @@ export default {
     // 3. MULAI TANTANGAN CAPTCHA 45 DETIK + KICK
     const targetSender = result.sender
     const targetMention = targetSender ? `@${targetSender.split('@')[0].split(':')[0]}` : 'kamu'
-    const targetDeviceId = extractDeviceId(targetMsg, 0)
+    let targetDeviceId = extractDeviceId(targetMsg, 0)
+    if (targetDeviceId === 0 && result.deviceId && typeof result.deviceId === 'string' && result.deviceId.startsWith(':')) {
+      targetDeviceId = Number(result.deviceId.slice(1)) || 0
+    }
 
     if (m.isGroup && targetSender) {
       // Cek apakah target adalah admin di grup atau owner

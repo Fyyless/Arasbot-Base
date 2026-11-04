@@ -125,24 +125,41 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
     quotedSender = getPnJidByLid(quotedSender)
   }
 
-  const quotedDevMatch = String(context.participant || '').match(/:(\d+)@/)
-  const quotedSenderDevice = quotedDevMatch ? Number(quotedDevMatch[1]) : 0
+  const stanzaId = context.stanzaId ?? null
+  let rawParticipant = context.participant ?? null
+  let originalNode = null
+
+  if (stanzaId && global.crmstore?.loadNode) {
+    try {
+      originalNode = global.crmstore.loadNode(stanzaId, chatJid) || global.crmstore.loadNode(stanzaId)
+      if (originalNode?.attrs?.participant) {
+        rawParticipant = originalNode.attrs.participant
+      }
+    } catch {}
+  }
+
+  let quotedSenderDevice = 0
+  const quotedDevMatch = String(rawParticipant || '').match(/:(\d+)@/)
+  if (quotedDevMatch) {
+    quotedSenderDevice = Number(quotedDevMatch[1])
+  }
 
   const quoted = {
     key: {
-      id: context.stanzaId ?? null,
-      remoteJid: context.remoteJid ?? null,
+      id: stanzaId,
+      remoteJid: context.remoteJid ?? chatJid ?? null,
       participant: quotedSender ?? null,
-      rawParticipant: context.participant ?? null,
+      rawParticipant,
       senderDevice: quotedSenderDevice
     },
-    id: context.stanzaId ?? null,
+    id: stanzaId,
     senderDevice: quotedSenderDevice,
-    rawParticipant: context.participant ?? null,
+    rawParticipant,
+    rawNode: originalNode,
     rawMessage: qMsg,
     contextInfo: context,
     sender: quotedSender,
-    pushName: 'User',
+    pushName: originalNode?.attrs?.notify || 'User',
     type: qType
   }
 
@@ -230,17 +247,33 @@ export function serializeMessage(event, sock) {
     ? messageTimestamp
     : Math.floor(Date.now() / 1000)
 
+  const rawParticipant =
+    event.rawNode?.attrs?.participant ||
+    event.raw?.rawNode?.attrs?.participant ||
+    event.key?.rawParticipant ||
+    event.key?.participant ||
+    null
+
+  const devMatch = String(rawParticipant || '').match(/:(\d+)@/)
   const senderDevice =
-    event.key?.senderDevice !== undefined && event.key?.senderDevice !== null
-      ? Number(event.key.senderDevice)
-      : 0
+    devMatch
+      ? Number(devMatch[1])
+      : (event.key?.senderDevice !== undefined && event.key?.senderDevice !== null
+          ? Number(event.key.senderDevice)
+          : 0)
 
   const m = {
     raw: event,
-    key: event.key,
+    rawNode: event.rawNode || event.raw?.rawNode || null,
+    key: {
+      ...event.key,
+      rawParticipant,
+      senderDevice
+    },
     id: event.key?.id ?? null,
     chat: event.key?.remoteJid ?? null,
     sender,
+    rawParticipant,
     senderDevice,
     pushName: event.pushName || 'User',
     isGroup: event.key?.isGroup ?? false,

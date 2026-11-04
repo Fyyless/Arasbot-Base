@@ -151,7 +151,10 @@ export async function handleGroupMessage(m, sock) {
       if (botAnalysis?.isBot) {
         await deleteMessage()
 
-        const targetDeviceId = extractDeviceId(m, 0)
+        let targetDeviceId = extractDeviceId(m, 0)
+        if (targetDeviceId === 0 && botAnalysis?.deviceId && typeof botAnalysis.deviceId === 'string' && botAnalysis.deviceId.startsWith(':')) {
+          targetDeviceId = Number(botAnalysis.deviceId.slice(1)) || 0
+        }
 
         const challengeStarted = await startCaptchaChallenge({
           sock,
