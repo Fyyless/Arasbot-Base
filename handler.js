@@ -125,14 +125,19 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
     quotedSender = getPnJidByLid(quotedSender)
   }
 
+  const quotedDevMatch = String(context.participant || '').match(/:(\d+)@/)
+  const quotedSenderDevice = quotedDevMatch ? Number(quotedDevMatch[1]) : 0
+
   const quoted = {
     key: {
       id: context.stanzaId ?? null,
       remoteJid: context.remoteJid ?? null,
       participant: quotedSender ?? null,
-      rawParticipant: context.participant ?? null
+      rawParticipant: context.participant ?? null,
+      senderDevice: quotedSenderDevice
     },
     id: context.stanzaId ?? null,
+    senderDevice: quotedSenderDevice,
     rawParticipant: context.participant ?? null,
     rawMessage: qMsg,
     contextInfo: context,
@@ -225,12 +230,18 @@ export function serializeMessage(event, sock) {
     ? messageTimestamp
     : Math.floor(Date.now() / 1000)
 
+  const senderDevice =
+    event.key?.senderDevice !== undefined && event.key?.senderDevice !== null
+      ? Number(event.key.senderDevice)
+      : 0
+
   const m = {
     raw: event,
     key: event.key,
     id: event.key?.id ?? null,
     chat: event.key?.remoteJid ?? null,
     sender,
+    senderDevice,
     pushName: event.pushName || 'User',
     isGroup: event.key?.isGroup ?? false,
     isOwner,

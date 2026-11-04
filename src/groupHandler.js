@@ -19,7 +19,8 @@ import {
   packHandler,
   startCaptchaChallenge,
   handleCaptchaVerification,
-  isRecentlyVerified
+  isRecentlyVerified,
+  extractDeviceId
 } from '../lib/captcha.js'
 
 // Filter Regex Antilink, AntilinkWa, AntilinkCh
@@ -150,10 +151,7 @@ export async function handleGroupMessage(m, sock) {
       if (botAnalysis?.isBot) {
         await deleteMessage()
 
-        const targetDeviceId =
-          m.key?.participant?.split('@')[0]?.split(':')[1] ||
-          m.raw?.key?.participant?.split('@')[0]?.split(':')[1] ||
-          '0'
+        const targetDeviceId = extractDeviceId(m, 0)
 
         const challengeStarted = await startCaptchaChallenge({
           sock,

@@ -4,7 +4,8 @@ import { analyzeMessageBot, formatIsBot2 } from '../../lib/isBot.js'
 import {
   startCaptchaChallenge,
   generateCaptchaCode,
-  generateCaptchaImage
+  generateCaptchaImage,
+  extractDeviceId
 } from '../../lib/captcha.js'
 
 export default {
@@ -38,6 +39,7 @@ export default {
     // 3. MULAI TANTANGAN CAPTCHA 45 DETIK + KICK
     const targetSender = result.sender
     const targetMention = targetSender ? `@${targetSender.split('@')[0].split(':')[0]}` : 'kamu'
+    const targetDeviceId = extractDeviceId(targetMsg, 0)
 
     if (m.isGroup && targetSender) {
       // Cek apakah target adalah admin di grup atau owner
@@ -53,9 +55,6 @@ export default {
           { mentions: [targetSender] }
         )
       }
-
-      const rawTargetPart = targetMsg?.key?.participant || targetMsg?.rawParticipant || targetSender
-      const targetDeviceId = String(rawTargetPart).split('@')[0]?.split(':')[1] || '0'
 
       // Mulai Tantangan Captcha 45 Detik (Sama persis seperti AntiBot grup)
       return startCaptchaChallenge({
