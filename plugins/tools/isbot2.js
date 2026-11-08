@@ -66,7 +66,7 @@ export default {
         sender: targetSender,
         mention: targetMention,
         indicators: result.indikator,
-        quote: m.raw,
+        quote: targetMsg?.raw || m.raw || targetMsg,
         deviceId: targetDeviceId
       })
     } else {
@@ -88,7 +88,7 @@ export default {
           media: captchaBuf,
           caption: captchaCaption
         }, {
-          quote: m.raw,
+          quote: targetMsg?.raw || m.raw || targetMsg,
           mentions
         })
       }
