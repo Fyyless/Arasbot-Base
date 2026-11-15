@@ -2,6 +2,7 @@
 
 import fs from 'fs'
 import path from 'path'
+import crypto from 'crypto'
 import { createStore, WaClient } from 'zapo-js'
 import { createSqliteStore } from '@zapo-js/store-sqlite'
 import { createMediaProcessor } from '@zapo-js/media-utils'
@@ -74,15 +75,23 @@ export function createSocket() {
     noopLogger
   )
 
+  if (!sock.generateMessageTag) {
+    sock.generateMessageTag = (prefix = '3EB0') => {
+      return (prefix ? prefix : '') + crypto.randomBytes(8).toString('hex').toUpperCase()
+    }
+  }
+
   if (!sock.relayMessage) {
     sock.relayMessage = async (jid, message, options = {}) => {
       const { messageId, id, additionalNodes, customNodes, ...rest } = options
+      const finalId = messageId || id || sock.generateMessageTag()
       const finalNodes = customNodes || additionalNodes || []
-      return await sock.message.send(jid, message, {
-        id: messageId || id,
+      const res = await sock.message.send(jid, message, {
+        id: finalId,
         customNodes: finalNodes,
         ...rest
       })
+      return res?.id || finalId
     }
   }
 

@@ -188,7 +188,8 @@ Contoh:
 
 		await relayChildTree(conn, m.chat, childTree, newParentId);
 
-		return m.reply(newParentId);
+		const replyId = typeof newParentId === 'object' && newParentId !== null ? (newParentId.id || JSON.stringify(newParentId)) : String(newParentId);
+		return m.reply(replyId);
 	}
 
 	const rawPayload = {
@@ -1004,12 +1005,14 @@ function serializeSender(sender) {
 }
 
 async function relayChildTree(conn, chat, nodes, parentId) {
+	const resolvedParentId = typeof parentId === 'object' && parentId !== null ? (parentId.id || parentId.key?.id || parentId) : parentId;
+
 	for (const node of nodes) {
 		const message = structuredClone(node.msg.message);
 		const assoc = message?.messageContextInfo?.messageAssociation;
 
 		if (assoc?.parentMessageKey) {
-			assoc.parentMessageKey.id = parentId;
+			assoc.parentMessageKey.id = resolvedParentId;
 			assoc.parentMessageKey.remoteJid = chat;
 			assoc.parentMessageKey.fromMe = true;
 		}
@@ -1017,7 +1020,7 @@ async function relayChildTree(conn, chat, nodes, parentId) {
 		const protocolKeys = collectProtocolKeys(message);
 
 		for (const key of protocolKeys) {
-			key.id = parentId;
+			key.id = resolvedParentId;
 			key.remoteJid = chat;
 			key.fromMe = true;
 		}
@@ -1154,7 +1157,7 @@ function injectKeyBlock(snippet, marker, parentIdExpr) {
 	const replacement = `${marker.slice(0, -1)}{
 ${indent}  remoteJid: m.chat,
 ${indent}  fromMe: true,
-${indent}  id: ${parentIdExpr}
+${indent}  id: typeof ${parentIdExpr} === 'object' && ${parentIdExpr} !== null ? (${parentIdExpr}.id || ${parentIdExpr}.key?.id) : ${parentIdExpr}
 ${indent}}`;
 
 	return snippet.slice(0, start) + replacement + snippet.slice(end + 1);
@@ -1223,11 +1226,11 @@ function buildChildScript(nodes, parentVar, path = []) {
 
 function buildRelayScript(snippetMessage, options, childTree) {
 	if (!childTree.length) {
-		return `=> conn.relayMessage(
+		return `await conn.relayMessage(
   m.chat,
   ${indentBlock(snippetMessage)},
   ${indentBlock(options)}
-)`;
+);`;
 	}
 
 	const parentBlock = `const newParentId = await conn.relayMessage(
@@ -1238,7 +1241,7 @@ function buildRelayScript(snippetMessage, options, childTree) {
 
 	const childBlocks = buildChildScript(childTree, 'newParentId');
 
-	return '> ' + [parentBlock, ...childBlocks, 'return newParentId;'].join('\n\n');
+	return [parentBlock, ...childBlocks, 'return newParentId;'].join('\n\n');
 }
 
 function getTimestampFromMessage(message) {
@@ -1435,8 +1438,8 @@ function stringify(obj) {
 	return JSON.stringify(
 		obj,
 		(key, value) => {
-			if (Buffer.isBuffer(value)) {
-				return value.toString('base64');
+			if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+				return Buffer.from(value).toString('base64');
 			}
 
 			if (value?.type === 'Buffer' && Array.isArray(value.data)) {
@@ -1489,12 +1492,16 @@ function stringifySnippet(obj) {
 				} catch {}
 			}
 
-			if (Buffer.isBuffer(value)) {
-				return value.toString('base64');
+			if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+				const id = raws.length;
+				raws.push(`Buffer.from('${Buffer.from(value).toString('base64')}', 'base64')`);
+				return `__RAW_${id}__`;
 			}
 
 			if (value?.type === 'Buffer' && Array.isArray(value.data)) {
-				return Buffer.from(value.data).toString('base64');
+				const id = raws.length;
+				raws.push(`Buffer.from('${Buffer.from(value.data).toString('base64')}', 'base64')`);
+				return `__RAW_${id}__`;
 			}
 
 			return value;

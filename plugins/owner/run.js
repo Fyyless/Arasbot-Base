@@ -8,9 +8,15 @@ function cleanCodeFences(code) {
   if (!code) return ''
   let cleaned = code.trim()
   if (cleaned.startsWith('```')) {
-    cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*\n?/, '').replace(/\n?```$/, '')
+    cleaned = cleaned.replace(/^```[a-zA-Z0-9_-]*\s*\n?/, '').replace(/\n?```$/, '').trim()
   }
-  return cleaned.trim()
+  // Strip leading eval / exec prefixes jika dicopas dari eval atau CRM snippet (misal: "=> ", "> ", "$ ")
+  if (cleaned.startsWith('=>')) {
+    cleaned = cleaned.slice(2).trim()
+  } else if (cleaned.startsWith('>') || cleaned.startsWith('$')) {
+    cleaned = cleaned.slice(1).trim()
+  }
+  return cleaned
 }
 
 async function getCode(m) {
