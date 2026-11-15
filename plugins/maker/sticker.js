@@ -9,12 +9,15 @@ export default {
   description: 'Mengubah gambar atau video menjadi stiker WhatsApp dengan metadata EXIF.',
 
   async execute(m, { sock, args }) {
-    const targetMsg = m.quoted?.isMedia ? m.quoted : m
-    if (!targetMsg.isMedia) {
+    const targetMsg = m.quoted && (m.quoted.isMedia || m.quoted.mime || m.quoted.type?.includes('Message'))
+      ? m.quoted
+      : (m.isMedia ? m : (m.quoted || m))
+
+    if (!targetMsg.isMedia && !targetMsg.mime) {
       return m.reply(`Hmph! Mana gambarnya, baka?! 😤💢\nKirim atau reply gambar/video dengan caption \`${m.prefix}${m.command}\` dong!`)
     }
 
-    const mediaBuffer = await targetMsg.download()
+    const mediaBuffer = await targetMsg.download?.()
     if (!mediaBuffer) return m.reply('Ugh... gagal download medianya tahu! Kirim ulang sana! 😣💢')
 
     // Kustom watermark jika user memasukkan teks format: .s Packname | Author

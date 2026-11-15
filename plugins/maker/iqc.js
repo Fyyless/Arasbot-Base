@@ -1,23 +1,6 @@
 // plugins/maker/iqc.js
 
-// plugins/maker/iqc.js
-
-async function uploadToCatbox(buffer, filename = 'image.png') {
-  const fd = new FormData()
-  fd.append('reqtype', 'fileupload')
-  fd.append('fileToUpload', new Blob([buffer]), filename)
-  const res = await fetch('https://catbox.moe/user/api.php', {
-    method: 'POST',
-    body: fd,
-    signal: AbortSignal.timeout(20000)
-  })
-  if (!res.ok) throw new Error(`Catbox upload failed (${res.status})`)
-  const url = await res.text()
-  if (!url || !url.startsWith('http')) {
-    throw new Error('Gagal mengunggah gambar.')
-  }
-  return url.trim()
-}
+import { uploadToCatbox } from '../../lib/utils.js'
 
 export default {
   command: 'iqc',
