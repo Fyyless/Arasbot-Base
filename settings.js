@@ -61,7 +61,10 @@ export const settings = {
   // Konfigurasi Saluran WhatsApp (Newsletter forward di contextInfo)
   newsletter: {
     enabled: true,
-    jid: '12345678@newsletter',
+    // Catatan: WhatsApp HANYA menampilkan nama saluran jika JID adalah Saluran WhatsApp asli
+    // Format JID saluran: 120363xxxxxxxxxxxx@newsletter (18 digit angka).
+    // Jika diisi dummy/asal, WhatsApp client otomatis menyembunyikan nama saluran & hanya tampil "Diteruskan".
+    jid: '120363321948110599@newsletter',
     name: 'Les Store',
     serverMessageId: 1
   }
