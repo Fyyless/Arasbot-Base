@@ -52,20 +52,17 @@ export const settings = {
   // Konfigurasi Link Preview Card (Thumbnail & Metadata di pesan bot m.reply)
   linkPreview: {
     enabled: true,
-    thumbUrl: 'https://files.catbox.moe/5tgkff.jpg',
-    linkUrl: 'https://github.com/VenzioLux',
-    title: 'Kontol',
-    description: 'Bokep'
+    thumbUrl: 'https://files.catbox.moe/d0qi9a.jpg',
+    linkUrl: 'https://api.arasbot.my.id',
+    title: 'LeseX',
+    description: 'Rest Api Public'
   },
 
   // Konfigurasi Saluran WhatsApp (Newsletter forward di contextInfo)
   newsletter: {
     enabled: true,
-    // Catatan: WhatsApp HANYA menampilkan nama saluran jika JID adalah Saluran WhatsApp asli
-    // Format JID saluran: 120363xxxxxxxxxxxx@newsletter (18 digit angka).
-    // Jika diisi dummy/asal, WhatsApp client otomatis menyembunyikan nama saluran & hanya tampil "Diteruskan".
-    jid: '120363321948110599@newsletter',
-    name: 'Les Store',
+    jid: '120363413765811343@newsletter',
+    name: '- Arasbot | LeseX',
     serverMessageId: 1
   }
 }
