@@ -1,29 +1,84 @@
 // plugins/maker/iqc.js
 
+// plugins/maker/iqc.js
+
+async function uploadToCatbox(buffer, filename = 'image.png') {
+  const fd = new FormData()
+  fd.append('reqtype', 'fileupload')
+  fd.append('fileToUpload', new Blob([buffer]), filename)
+  const res = await fetch('https://catbox.moe/user/api.php', {
+    method: 'POST',
+    body: fd,
+    signal: AbortSignal.timeout(20000)
+  })
+  if (!res.ok) throw new Error(`Catbox upload failed (${res.status})`)
+  const url = await res.text()
+  if (!url || !url.startsWith('http')) {
+    throw new Error('Gagal mengunggah gambar.')
+  }
+  return url.trim()
+}
+
 export default {
   command: 'iqc',
   alias: ['iphoneqc', 'iosqc'],
   category: 'maker',
-  description: 'Membuat gambar tangkapan layar chat WhatsApp bergaya iPhone iOS.',
+  description: 'Membuat gambar tangkapan layar chat WhatsApp bergaya iPhone iOS (mendukung reply pesan & gambar).',
+  help: '[teks] | reply pesan / gambar',
 
   async execute(m, { sock, args }) {
-    let text = ''
+    let rawText = args.join(' ').trim()
+    let text = rawText
     let replySender = null
     let replyText = null
+    let imageUrl = null
 
-    if (m.quoted) {
-      text = args.join(' ').trim() || 'Hmph! 👀'
-      replySender = m.quoted.pushName || m.quoted.sender?.split('@')[0] || 'User'
-      replyText = m.quoted.text?.trim() || m.quoted.body?.trim() || null
-    } else {
-      text = args.join(' ').trim()
+    // 1. Cek apakah ada media gambar langsung pada pesan m (kirim gambar dengan caption .iqc)
+    if (m.isMedia && (m.mediaType === 'image' || m.type === 'image')) {
+      try {
+        const buffer = await m.download()
+        if (buffer) {
+          imageUrl = await uploadToCatbox(buffer)
+        }
+      } catch (err) {
+        console.error('[IQC] Gagal download media m:', err)
+      }
     }
 
-    if (!text) {
+    // 2. Cek apakah me-reply pesan
+    if (m.quoted) {
+      // Jika yang di-reply adalah media gambar / stiker
+      if (m.quoted.isMedia && (m.quoted.mediaType === 'image' || m.quoted.type === 'image' || m.quoted.mediaType === 'sticker')) {
+        try {
+          const buffer = await m.quoted.download()
+          if (buffer) {
+            imageUrl = await uploadToCatbox(buffer)
+          }
+        } catch (err) {
+          console.error('[IQC] Gagal download media quoted:', err)
+        }
+      }
+
+      replySender = m.quoted.pushName || m.quoted.sender?.split('@')[0] || 'User'
+      replyText = m.quoted.text?.trim() || m.quoted.body?.trim() || m.quoted.caption?.trim() || (m.quoted.isMedia ? '📷 Foto' : null)
+    }
+
+    // 3. Cek apakah ada URL gambar di argumen
+    if (!imageUrl && text) {
+      const urlMatch = text.match(/https?:\/\/[^\s]+\.(?:png|jpg|jpeg|webp|gif)/i)
+      if (urlMatch) {
+        imageUrl = urlMatch[0]
+        text = text.replace(urlMatch[0], '').trim()
+      }
+    }
+
+    if (!text && !imageUrl && !replyText) {
       return m.reply(
-        `Hmph! Masukkan teks yang ingin dijadikan iPhone Quote Chat atau reply pesan seseorang! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} Halo dari iPhone!\`\n` +
-        `• Atau reply pesan orang lain dengan \`${m.prefix}${m.command} balasan kamu\``
+        `Hmph! Masukkan teks atau sertakan gambar yang ingin dijadikan iPhone Quote Chat, baka! 😤💢\n\n` +
+        `• Teks langsung: \`${m.prefix}${m.command} Halo dari iPhone!\`\n` +
+        `• Kirim gambar dengan caption: \`${m.prefix}${m.command} <teks opsional>\`\n` +
+        `• Reply gambar seseorang: \`${m.prefix}${m.command} <teks opsional>\`\n` +
+        `• Reply pesan teks seseorang: \`${m.prefix}${m.command} balasan kamu\``
       )
     }
 
@@ -32,14 +87,17 @@ export default {
     }
 
     try {
-      let queryParams = `text=${encodeURIComponent(text)}&raw=true`
+      const params = new URLSearchParams({ raw: 'true' })
+      if (text) params.set('text', text)
+      if (imageUrl) params.set('image', imageUrl)
       if (replySender && replyText) {
-        queryParams += `&reply_sender=${encodeURIComponent(replySender)}&reply_text=${encodeURIComponent(replyText)}`
+        params.set('reply_sender', replySender)
+        params.set('reply_text', replyText)
       }
 
-      const apiUrl = `https://api.arasbot.my.id/api/maker/iqc?${queryParams}`
+      const apiUrl = `https://api.arasbot.my.id/api/maker/iqc?${params.toString()}`
       const res = await fetch(apiUrl, {
-        signal: AbortSignal.timeout(25000)
+        signal: AbortSignal.timeout(35000)
       })
 
       if (!res.ok) {

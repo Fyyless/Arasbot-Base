@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { sock, args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan postingan Threads yang ingin diunduh, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://www.threads.net/@user/post/xxxx\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Threads!`
+        `• Contoh: \`${m.prefix}${m.command} https://www.threads.net/@user/post/xxxx\``
       )
     }
 

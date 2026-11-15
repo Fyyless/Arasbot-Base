@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan Linkvertise yang ingin kamu bypass, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://linkvertise.com/1059748/cAIn5EqCWSiL\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Linkvertise!`
+        `• Contoh: \`${m.prefix}${m.command} https://linkvertise.com/1059748/cAIn5EqCWSiL\``
       )
     }
 

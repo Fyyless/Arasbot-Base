@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { sock, args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan video atau slide foto TikTok yang ingin diunduh, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://vt.tiktok.com/xxxx\`\n` +
-        `• Atau reply pesan yang berisi link TikTok!`
+        `• Contoh: \`${m.prefix}${m.command} https://vt.tiktok.com/xxxx\``
       )
     }
 

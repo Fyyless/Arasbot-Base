@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan link Bicolink yang ingin kamu bypass, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://bicosafe.com/2tgt\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Bicolink!`
+        `• Contoh: \`${m.prefix}${m.command} https://bicosafe.com/2tgt\``
       )
     }
 

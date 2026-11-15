@@ -9,13 +9,12 @@ export default {
   description: 'Membuat stiker animasi bergerak teks Brat mengetik.',
 
   async execute(m, { sock, args }) {
-    const text = args.join(' ').trim() || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const text = args.join(' ').trim()
 
     if (!text) {
       return m.reply(
         `Hmph! Masukkan teks yang ingin dijadikan animasi Brat, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} halo semua\`\n` +
-        `• Atau reply pesan seseorang dengan \`${m.prefix}${m.command}\``
+        `• Contoh: \`${m.prefix}${m.command} halo semua\``
       )
     }
 

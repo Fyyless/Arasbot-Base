@@ -9,13 +9,12 @@ export default {
   description: 'Membuat stiker teks gaya album Brat Charli XCX.',
 
   async execute(m, { sock, args }) {
-    const text = args.join(' ').trim() || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const text = args.join(' ').trim()
 
     if (!text) {
       return m.reply(
         `Hmph! Masukkan teks yang ingin dijadikan stiker Brat, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} kamu bau\`\n` +
-        `• Atau reply pesan seseorang dengan \`${m.prefix}${m.command}\``
+        `• Contoh: \`${m.prefix}${m.command} kamu bau\``
       )
     }
 

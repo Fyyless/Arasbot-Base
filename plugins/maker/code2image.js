@@ -7,13 +7,12 @@ export default {
   description: 'Mengubah teks kode sumber pemrograman menjadi gambar editor estetik ala Carbon/Ray.so.',
 
   async execute(m, { sock, args }) {
-    const code = args.join(' ').trim() || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const code = args.join(' ').trim()
 
     if (!code) {
       return m.reply(
-        `Hmph! Masukkan teks kode pemrograman atau reply pesan kode yang ingin diubah jadi gambar, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} console.log("Hello World!")\`\n` +
-        `• Atau reply pesan kode seseorang dengan \`${m.prefix}${m.command}\``
+        `Hmph! Masukkan teks kode pemrograman yang ingin diubah jadi gambar, baka! 😤💢\n\n` +
+        `• Contoh: \`${m.prefix}${m.command} console.log("Hello World!")\``
       )
     }
 

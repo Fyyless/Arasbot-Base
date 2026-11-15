@@ -14,38 +14,23 @@ export default {
   description: 'Membuat stiker gelembung chat WhatsApp (Quote Chat).',
 
   async execute(m, { sock, args }) {
-    let text = ''
-    let username = 'User'
-    let targetSender = m.sender
     let color = 'black'
+    let rawText = args.join(' ').trim()
 
-    // Cek apakah pesan mengutip/reply pesan lain
-    if (m.quoted) {
-      text = m.quoted.text?.trim() || m.quoted.body?.trim() || args.join(' ').trim()
-      username = m.quoted.pushName || m.quoted.sender?.split('@')[0] || 'User'
-      targetSender = m.quoted.sender || m.sender
-
-      // Jika ada argumen warna saat me-reply
-      if (args[0] && VALID_COLORS.includes(args[0].toLowerCase())) {
-        color = args[0].toLowerCase()
-      }
-    } else {
-      let rawText = args.join(' ').trim()
-      if (args[0] && VALID_COLORS.includes(args[0].toLowerCase())) {
-        color = args[0].toLowerCase()
-        rawText = args.slice(1).join(' ').trim()
-      }
-      text = rawText
-      username = m.pushName || m.sender?.split('@')[0] || 'User'
-      targetSender = m.sender
+    if (args[0] && VALID_COLORS.includes(args[0].toLowerCase())) {
+      color = args[0].toLowerCase()
+      rawText = args.slice(1).join(' ').trim()
     }
+
+    const text = rawText
+    const username = m.pushName || m.sender?.split('@')[0] || 'User'
+    const targetSender = m.sender
 
     if (!text) {
       return m.reply(
-        `Hmph! Masukkan teks yang ingin dijadikan Quote Chat atau reply pesan seseorang! 😤💢\n\n` +
-        `• Contoh langsung: \`${m.prefix}${m.command} Halo semuanya!\`\n` +
-        `• Dengan warna: \`${m.prefix}${m.command} blue Halo semuanya!\`\n` +
-        `• Atau reply pesan orang lain dengan \`${m.prefix}${m.command}\``
+        `Hmph! Masukkan teks yang ingin dijadikan Quote Chat, baka! 😤💢\n\n` +
+        `• Contoh: \`${m.prefix}${m.command} Halo semuanya!\`\n` +
+        `• Dengan warna: \`${m.prefix}${m.command} blue Halo semuanya!\``
       )
     }
 

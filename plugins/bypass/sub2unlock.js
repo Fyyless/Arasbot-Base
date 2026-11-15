@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan Sub2unlock yang ingin kamu bypass, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://sub2unlock.me/QY5YAj2\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Sub2unlock!`
+        `• Contoh: \`${m.prefix}${m.command} https://sub2unlock.me/QY5YAj2\``
       )
     }
 

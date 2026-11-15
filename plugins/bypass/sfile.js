@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan file Sfile yang ingin kamu dapatkan direct link-nya, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://sfile.co/qTdkuCOlKig\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Sfile!`
+        `• Contoh: \`${m.prefix}${m.command} https://sfile.co/qTdkuCOlKig\``
       )
     }
 

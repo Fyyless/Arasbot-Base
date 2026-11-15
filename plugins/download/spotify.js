@@ -9,7 +9,7 @@ export default {
   typing: true,
 
   async execute(m, { sock, args }) {
-    const input = args.join(' ').trim() || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const input = args.join(' ').trim()
 
     if (!input) {
       return m.reply(

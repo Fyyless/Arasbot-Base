@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan Google Drive yang ingin kamu unduh langsung, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://drive.google.com/file/d/xxxx/view\`\n` +
-        `• Atau reply pesan seseorang yang berisi link Google Drive!`
+        `• Contoh: \`${m.prefix}${m.command} https://drive.google.com/file/d/xxxx/view\``
       )
     }
 

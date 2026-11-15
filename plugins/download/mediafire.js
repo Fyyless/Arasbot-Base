@@ -9,13 +9,12 @@ export default {
   typing: true,
 
   async execute(m, { args }) {
-    const rawInput = args[0] || m.quoted?.text?.trim() || m.quoted?.body?.trim()
+    const rawInput = args[0]?.trim()
 
     if (!rawInput) {
       return m.reply(
         `Hmph! Masukkan tautan Mediafire yang ingin kamu unduh langsung, baka! 😤💢\n\n` +
-        `• Contoh: \`${m.prefix}${m.command} https://www.mediafire.com/file/xxxx/file.zip\`\n` +
-        `• Atau reply pesan seseorang yang berisi tautan Mediafire!`
+        `• Contoh: \`${m.prefix}${m.command} https://www.mediafire.com/file/xxxx/file.zip\``
       )
     }
 
