@@ -47,6 +47,23 @@ export const settings = {
     leftimg: 'https://placehold.co/1280x720/png?text=Sampai+Jumpa',
     leftvid: 'https://files.catbox.moe/ho0pk0.mp4',
     leftaudio: 'https://files.catbox.moe/yz8z9a.mp3'     // Audio pengiring untuk left video (URL atau path file lokal)
+  },
+
+  // Konfigurasi Link Preview Card (Thumbnail & Metadata di pesan bot m.reply)
+  linkPreview: {
+    enabled: true,
+    thumbUrl: 'https://files.catbox.moe/5tgkff.jpg',
+    linkUrl: 'https://github.com/VenzioLux',
+    title: 'Kontol',
+    description: 'Bokep'
+  },
+
+  // Konfigurasi Saluran WhatsApp (Newsletter forward di contextInfo)
+  newsletter: {
+    enabled: true,
+    jid: '12345678@newsletter',
+    name: 'Les Store',
+    serverMessageId: 1
   }
 }
 

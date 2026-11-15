@@ -10,7 +10,7 @@ import {
   isSuperAdminInGroup
 } from './db/groupCache.js'
 import { getPnJidByLid } from './db/contacts.js'
-import { lazy, detectMediaType } from './lib/utils.js'
+import { lazy, detectMediaType, getLinkPreviewThumbnail } from './lib/utils.js'
 
 const SPECIAL_TEXT_EXTRACTORS = {
   interactiveResponseMessage(msgContent, fallback) {
@@ -39,6 +39,11 @@ const SPECIAL_TEXT_EXTRACTORS = {
 }
 
 const OWNER_NUMBER = String(config.owner || '').replace(/\D/g, '')
+
+// Prefetch link preview thumbnail di background agar respon pertama instan
+if (config.linkPreview?.enabled !== false && config.linkPreview?.thumbUrl) {
+  getLinkPreviewThumbnail(config.linkPreview.thumbUrl).catch(() => {})
+}
 
 export function normalizeJid(jid) {
   if (!jid) return jid
@@ -329,18 +334,73 @@ export function serializeMessage(event, sock) {
     })
   }
 
-  m.reply = (content, options = {}) => {
+  m.reply = async (content, options = {}) => {
     let payload = content
-    if (typeof content === 'string') {
-      payload = { conversation: content }
+    const isPlain = options.plain === true
+    const isString = typeof content === 'string'
+    const isTextObject = content && typeof content === 'object' && typeof content.text === 'string'
+    const mentions = options.mentions || (m.sender ? [m.sender] : [])
+
+    if (isPlain) {
+      if (isString) {
+        payload = { conversation: content }
+      }
+      const { plain, ...restOptions } = options
+      return sock.message.send(m.chat, payload, {
+        quote: m.raw,
+        mentions,
+        ...restOptions
+      })
     }
 
-    const mentions = options.mentions || (m.sender ? [m.sender] : [])
+    const lp = config.linkPreview || {}
+    const ns = config.newsletter || {}
+
+    if (isString || isTextObject) {
+      const text = isString ? content : content.text
+      let thumb = null
+      if (lp.enabled !== false && lp.thumbUrl) {
+        try {
+          thumb = await getLinkPreviewThumbnail(lp.thumbUrl)
+        } catch {}
+      }
+
+      payload = {
+        extendedTextMessage: {
+          text,
+          ...(lp.enabled !== false ? {
+            matchedText: lp.linkUrl || 'https://github.com/VenzioLux',
+            canonicalUrl: lp.linkUrl || 'https://github.com/VenzioLux',
+            title: lp.title || 'Arasbot',
+            description: lp.description || '',
+            ...(thumb ? { jpegThumbnail: thumb } : {})
+          } : {})
+        }
+      }
+    }
+
+    const rawContext = {
+      ...(ns.enabled !== false && ns.jid ? {
+        forwardedNewsletterMessageInfo: {
+          newsletterJid: ns.jid,
+          newsletterName: ns.name || config.botName || 'Arasbot',
+          serverMessageId: ns.serverMessageId || 1
+        }
+      } : {}),
+      ...(options.contextInfo?.raw || {})
+    }
+
+    const { plain, contextInfo, forward, ...restOptions } = options
 
     return sock.message.send(m.chat, payload, {
       quote: m.raw,
       mentions,
-      ...options
+      forward: forward !== undefined ? forward : (ns.enabled !== false && ns.jid ? { score: 1 } : undefined),
+      contextInfo: {
+        raw: rawContext,
+        ...contextInfo
+      },
+      ...restOptions
     })
   }
 
