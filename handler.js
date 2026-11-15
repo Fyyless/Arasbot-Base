@@ -334,73 +334,18 @@ export function serializeMessage(event, sock) {
     })
   }
 
-  m.reply = async (content, options = {}) => {
+  m.reply = (content, options = {}) => {
     let payload = content
-    const isPlain = options.plain === true
-    const isString = typeof content === 'string'
-    const isTextObject = content && typeof content === 'object' && typeof content.text === 'string'
+    if (typeof content === 'string') {
+      payload = { conversation: content }
+    }
+
     const mentions = options.mentions || (m.sender ? [m.sender] : [])
-
-    if (isPlain) {
-      if (isString) {
-        payload = { conversation: content }
-      }
-      const { plain, ...restOptions } = options
-      return sock.message.send(m.chat, payload, {
-        quote: m.raw,
-        mentions,
-        ...restOptions
-      })
-    }
-
-    const lp = config.linkPreview || {}
-    const ns = config.newsletter || {}
-
-    if (isString || isTextObject) {
-      const text = isString ? content : content.text
-      let thumb = null
-      if (lp.enabled !== false && lp.thumbUrl) {
-        try {
-          thumb = await getLinkPreviewThumbnail(lp.thumbUrl)
-        } catch {}
-      }
-
-      payload = {
-        extendedTextMessage: {
-          text,
-          ...(lp.enabled !== false ? {
-            matchedText: lp.linkUrl || 'https://github.com/VenzioLux',
-            canonicalUrl: lp.linkUrl || 'https://github.com/VenzioLux',
-            title: lp.title || 'Arasbot',
-            description: lp.description || '',
-            ...(thumb ? { jpegThumbnail: thumb } : {})
-          } : {})
-        }
-      }
-    }
-
-    const rawContext = {
-      ...(ns.enabled !== false && ns.jid ? {
-        forwardedNewsletterMessageInfo: {
-          newsletterJid: ns.jid,
-          newsletterName: ns.name || config.botName || 'Arasbot',
-          serverMessageId: ns.serverMessageId || 1
-        }
-      } : {}),
-      ...(options.contextInfo?.raw || {})
-    }
-
-    const { plain, contextInfo, forward, ...restOptions } = options
 
     return sock.message.send(m.chat, payload, {
       quote: m.raw,
       mentions,
-      forward: forward !== undefined ? forward : (ns.enabled !== false && ns.jid ? { score: 1 } : undefined),
-      contextInfo: {
-        raw: rawContext,
-        ...contextInfo
-      },
-      ...restOptions
+      ...options
     })
   }
 
