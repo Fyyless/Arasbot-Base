@@ -46,6 +46,16 @@ export default {
       }
 
       const dlRes = await fetch(dlUrl, { signal: AbortSignal.timeout(60000) })
+      const contentLength = Number(dlRes.headers.get('content-length') || 0)
+
+      if (contentLength > 65 * 1024 * 1024) {
+        return m.reply(
+          `${caption}\n\n` +
+          `⚠️ *Ukuran media cukup besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB)!*\n` +
+          `Silakan unduh langsung melalui tautan berikut:\n👉 ${dlUrl}`
+        )
+      }
+
       const buffer = Buffer.from(await dlRes.arrayBuffer())
 
       if (primaryMedia.type === 'photo') {

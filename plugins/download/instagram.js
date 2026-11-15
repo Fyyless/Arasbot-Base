@@ -44,6 +44,17 @@ export default {
         const item = media[i]
         try {
           const dlRes = await fetch(item.url, { signal: AbortSignal.timeout(40000) })
+          const contentLength = Number(dlRes.headers.get('content-length') || 0)
+
+          if (contentLength > 65 * 1024 * 1024) {
+            await m.reply(
+              `${i === 0 ? caption + '\n\n' : ''}` +
+              `⚠️ *Media ke-${i + 1} cukup besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB)!*\n` +
+              `Silakan unduh langsung:\n👉 ${item.url}`
+            )
+            continue
+          }
+
           const buffer = Buffer.from(await dlRes.arrayBuffer())
 
           if (item.type === 'video') {

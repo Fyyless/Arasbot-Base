@@ -16,6 +16,7 @@ db.pragma('journal_mode = WAL')
 db.pragma('synchronous = NORMAL')
 db.pragma('cache_size = -2000')
 db.pragma('journal_size_limit = 4194304')
+db.pragma('mmap_size = 0')
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS group_features (

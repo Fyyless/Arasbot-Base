@@ -38,6 +38,16 @@ export default {
         `_Nih videonya udah aku unduhin, jangan lupa bilang makasih ya, baka! 😤✨_`
 
       const vidRes = await fetch(download, { signal: AbortSignal.timeout(60000) })
+      const contentLength = Number(vidRes.headers.get('content-length') || 0)
+
+      if (contentLength > 65 * 1024 * 1024) {
+        return m.reply(
+          `${caption}\n\n` +
+          `⚠️ *Ukuran video cukup besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB)!*\n` +
+          `Silakan unduh langsung melalui tautan berikut:\n👉 ${download}`
+        )
+      }
+
       const vidBuffer = Buffer.from(await vidRes.arrayBuffer())
 
       return sock.message.send(m.chat, {

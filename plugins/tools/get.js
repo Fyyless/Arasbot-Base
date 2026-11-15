@@ -11,6 +11,14 @@ import { formatBytes } from '../../lib/utils.js'
 // DNS Resolver: Cloudflare (1.1.1.1, 1.0.0.1) & Google (8.8.8.8, 8.8.4.4)
 const dnsCache = new Map()
 const DNS_CACHE_TTL_MS = 10 * 60 * 1000 // Cache 10 menit
+const MAX_DNS_CACHE_SIZE = 150
+
+function setDnsCache(hostname, ips, timestamp) {
+  if (dnsCache.size >= MAX_DNS_CACHE_SIZE) {
+    dnsCache.delete(dnsCache.keys().next().value)
+  }
+  dnsCache.set(hostname, { ips, timestamp })
+}
 
 const customResolver = new dnsPromises.Resolver()
 customResolver.setServers([
@@ -69,7 +77,7 @@ async function resolveHostname(hostname) {
   try {
     const ips = await customResolver.resolve4(hostname)
     if (ips && ips.length) {
-      dnsCache.set(hostname, { ips, timestamp: now })
+      setDnsCache(hostname, ips, now)
       return ips
     }
   } catch {}
@@ -78,7 +86,7 @@ async function resolveHostname(hostname) {
   try {
     const ips = await resolveViaDoH(hostname)
     if (ips && ips.length) {
-      dnsCache.set(hostname, { ips, timestamp: now })
+      setDnsCache(hostname, ips, now)
       return ips
     }
   } catch {}

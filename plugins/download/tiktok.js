@@ -79,6 +79,16 @@ export default {
 
       // Ambil file video langsung sebagai buffer
       const videoRes = await fetch(videoUrl, { signal: AbortSignal.timeout(45000) })
+      const contentLength = Number(videoRes.headers.get('content-length') || 0)
+
+      if (contentLength > 65 * 1024 * 1024) {
+        return m.reply(
+          `${caption}\n\n` +
+          `⚠️ *Ukuran video cukup besar (${(contentLength / (1024 * 1024)).toFixed(1)} MB)!*\n` +
+          `Silakan unduh langsung melalui tautan berikut:\n👉 ${videoUrl}`
+        )
+      }
+
       const videoBuffer = Buffer.from(await videoRes.arrayBuffer())
 
       await sock.message.send(m.chat, {
