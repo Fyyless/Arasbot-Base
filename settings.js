@@ -24,7 +24,7 @@ export const settings = {
   // Konfigurasi koneksi
   usePairingCode: true,
   customPairing: 'DEVLESEX', // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
-  botNumber: '6285124961927', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
+  botNumber: '6282359613490', // Nomor bot jika pakai pairing code otomatis (cth: '628xxx')
 
   // Template pesan respon (Persona Tsundere)
   pesan: {
