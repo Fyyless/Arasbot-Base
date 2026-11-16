@@ -43,12 +43,30 @@ async function processCommand(m, sock) {
   // Mode Self
   if (config.self && !m.isOwner) return
 
+  const args = extractArgs(m)
+  m.args = args
+
   // Validasi Cooldown / Anti-Spam
   const { onCooldown, remainingMs } = checkCooldown(m.sender, plugin, m.isOwner)
   if (onCooldown) {
     const seconds = (remainingMs / 1000).toFixed(1)
     const cooldownTemplate = config.pesan.cooldown || 'Tolong jangan spam ya! Tunggu %s detik lagi... ⏳'
-    return m.reply(cooldownTemplate.replace('%s', seconds))
+    const cooldownMsg = cooldownTemplate.replace('%s', seconds)
+
+    if (plugin.category === 'rpg') {
+      try {
+        const { Button } = await import('../lib/messageBuilder.js')
+        const fullCmd = `${m.prefix || '.'}${m.command}${args.length ? ' ' + args.join(' ') : ''}`
+        const btn = new Button(sock)
+          .setTitle('⏳ Tunggu Sebentar')
+          .setBody(`${cooldownMsg}\n\n⌨️ *Perintah Manual:* \`${fullCmd}\``)
+          .setFooter(`Ketik: ${fullCmd}`)
+          .addReply('🔄 Coba Lagi', fullCmd, { icon: 'REVIEW' })
+        return btn.send(m.chat, { quoted: m.raw })
+      } catch {}
+    }
+
+    return m.reply(cooldownMsg)
   }
 
   // Validasi Hak Akses
@@ -74,9 +92,6 @@ async function processCommand(m, sock) {
       return m.reply(config.pesan.botAdmin)
     }
   }
-
-  const args = extractArgs(m)
-  m.args = args
 
   console.log(chalk.magenta(`[CMD] -> .${m.command} ${args.join(' ')}`.trim()))
 

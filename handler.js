@@ -9,7 +9,7 @@ import {
   isAdminInGroup,
   isSuperAdminInGroup
 } from './db/groupCache.js'
-import { getPnJidByLid } from './db/contacts.js'
+import { getPnJidByLid, saveOrUpdateContact } from './db/contacts.js'
 import { lazy, detectMediaType, getLinkPreviewThumbnail } from './lib/utils.js'
 
 const SPECIAL_TEXT_EXTRACTORS = {
@@ -47,34 +47,71 @@ if (config.linkPreview?.enabled !== false && config.linkPreview?.thumbUrl) {
 
 export function normalizeJid(jid) {
   if (!jid) return jid
-  const cleaned = jid.split('/')[0].split(':')[0]
+  const cleaned = String(jid).trim().split('/')[0].replace(/:\d+(?=@)/, '')
   return cleaned.includes('@') ? cleaned : `${cleaned}@s.whatsapp.net`
 }
 
 function stripDeviceId(jid) {
-  return jid ? jid.replace(/:\d+@/, '@') : jid
+  return jid ? String(jid).replace(/:\d+(?=@)/, '') : jid
+}
+
+function resolveJidToPn(jid, chatJid = null) {
+  const normalized = normalizeJid(jid)
+  if (!normalized || !isLidJid(normalized)) return normalized
+
+  const fromContacts = getPnJidByLid(normalized)
+  if (fromContacts && !isLidJid(fromContacts)) return fromContacts
+
+  if (chatJid && String(chatJid).endsWith('@g.us')) {
+    const meta = getCachedGroupMetadata(chatJid)
+    const lidNum = normalized.split('@')[0]
+    const participant = meta?.participants?.find((p) => {
+      const ids = [p.jid, p.lid, p.id]
+        .filter(Boolean)
+        .map((v) => String(v).split(':')[0].split('@')[0])
+      return ids.includes(lidNum)
+    })
+    const pnRaw = participant?.phoneNumber || participant?.pn
+    const pnNormalized = pnRaw ? normalizeJid(pnRaw) : null
+    if (pnNormalized && !isLidJid(pnNormalized)) {
+      saveOrUpdateContact({ lidJid: normalized, pnJid: pnNormalized })
+      return pnNormalized
+    }
+  }
+
+  return normalized
 }
 
 function isJidFromBot(jid, sock) {
   if (!jid) return false
-  const creds = sock.getCredentials?.()
+  const normalized = normalizeJid(jid)
+  if (normalized === '0@s.whatsapp.net') return true
+  const creds = sock?.getCredentials?.()
   const botPn = stripDeviceId(creds?.meJid)
   const botLid = stripDeviceId(creds?.meLid)
-  if (!botPn && !botLid) return false
-  const normalized = normalizeJid(jid)
-  return normalized === botPn || normalized === botLid
+  const candidates = [botPn, botLid].filter(Boolean)
+  if (botLid) {
+    const resolved = getPnJidByLid(botLid)
+    if (resolved) candidates.push(resolved)
+  }
+  if (candidates.length === 0) return false
+  const resolvedInput = isLidJid(normalized) ? getPnJidByLid(normalized) : normalized
+  return candidates.includes(normalized) || candidates.includes(resolvedInput)
 }
 
 function getRealSender(key) {
-  let sender
-  if (key?.participantAlt) sender = normalizeJid(key.participantAlt)
-  else if (key?.participant) sender = normalizeJid(key.participant)
-  else sender = normalizeJid(key?.remoteJid)
+  const candidates = [
+    key?.participantAlt,
+    key?.participant,
+    key?.remoteJidAlt,
+    key?.remoteJid
+  ].map(normalizeJid).filter(Boolean)
 
-  if (sender && isLidJid(sender)) {
-    return getPnJidByLid(sender)
-  }
-  return sender
+  const pnCandidate = candidates.find((jid) => !isLidJid(jid))
+  if (pnCandidate) return pnCandidate
+
+  const lidCandidate = candidates[0]
+  return lidCandidate ? resolveJidToPn(lidCandidate, key?.remoteJid) : undefined
 }
 
 export function extractIdentityPair(key) {
@@ -124,11 +161,7 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
   const qMsg = unwrapMessage(context.quotedMessage) || context.quotedMessage
   const qType = getContentType(qMsg)
   const rawContent = qMsg[qType]
-  let quotedSender = normalizeJid(context.participant)
-
-  if (quotedSender && isLidJid(quotedSender)) {
-    quotedSender = getPnJidByLid(quotedSender)
-  }
+  let quotedSender = resolveJidToPn(context.participant, chatJid)
 
   const stanzaId = context.stanzaId ?? null
   let rawParticipant = context.participant ?? null
@@ -168,7 +201,11 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
     type: qType
   }
 
-  lazy(quoted, 'fromMe', () => isJidFromBot(quoted.sender, sock))
+  lazy(quoted, 'fromMe', () =>
+    isJidFromBot(quoted.sender, sock) ||
+    isJidFromBot(quoted.rawParticipant, sock) ||
+    originalNode?.attrs?.fromMe === 'true'
+  )
 
   Object.defineProperties(quoted, {
     text: {
@@ -192,7 +229,7 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
       enumerable: true, configurable: true
     },
     mentionedJid: {
-      get() { return context?.mentionedJid || [] },
+      get() { return (context?.mentionedJid || []).map((j) => resolveJidToPn(j, chatJid)).filter(Boolean) },
       enumerable: true, configurable: true
     }
   })
@@ -288,6 +325,7 @@ export function serializeMessage(event, sock) {
     timestampSeconds: timestamp,
 
     type: messageType,
+    isButtonReply: Boolean(extractSpecialText),
     text,
     body: text,
     isMedia: !!mime,
@@ -296,7 +334,10 @@ export function serializeMessage(event, sock) {
 
     prefix,
     command,
-    mentionedJid: context?.mentionedJid || []
+    rawMentionedJid: context?.mentionedJid || [],
+    mentionedJid: (context?.mentionedJid || [])
+      .map((j) => resolveJidToPn(j, event.key?.remoteJid))
+      .filter(Boolean)
   }
 
   lazy(m, 'quoted', () => serializeQuoted(context, m.chat, m.isGroup, sock))
