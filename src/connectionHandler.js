@@ -7,7 +7,7 @@ import { config } from '../settings.js'
 
 const MAX_RECONNECT_ATTEMPTS = 10
 
-async function requestPairing(sock) {
+async function requestPairing(client) {
   try {
     let phoneNumber = config.botNumber ? String(config.botNumber).replace(/\D/g, '') : ''
 
@@ -29,8 +29,8 @@ async function requestPairing(sock) {
     }
 
     const code = customCode
-      ? await sock.auth.requestPairingCode(phoneNumber, true, customCode)
-      : await sock.auth.requestPairingCode(phoneNumber)
+      ? await client.auth.requestPairingCode(phoneNumber, true, customCode)
+      : await client.auth.requestPairingCode(phoneNumber)
 
     const formatted = code?.match(/.{1,4}/g)?.join('-') ?? code
 
@@ -42,7 +42,7 @@ async function requestPairing(sock) {
   }
 }
 
-function createReconnector(sock) {
+function createReconnector(client) {
   let attempt = 0
   let isReconnecting = false
 
@@ -59,7 +59,7 @@ function createReconnector(sock) {
         await new Promise((res) => setTimeout(res, delayMs))
 
         try {
-          await sock.connect()
+          await client.connect()
           return
         } catch (err) {
           console.error(chalk.red('[WA] Reconnect gagal:'), err?.message || err)
@@ -77,11 +77,11 @@ function createReconnector(sock) {
   }
 }
 
-export function connectionHandler(sock) {
-  const { reconnect, resetAttempts } = createReconnector(sock)
+export function connectionHandler(client) {
+  const { reconnect, resetAttempts } = createReconnector(client)
   let isPairingRequested = false
 
-  sock.on('connection', (event) => {
+  client.on('connection', (event) => {
     if (event.status === 'open') {
       resetAttempts()
       console.log(chalk.bgGreen.black.bold('\n 🚀 [WA] BOT BERHASIL TERHUBUNG! \n'))
@@ -97,7 +97,7 @@ export function connectionHandler(sock) {
     void reconnect(event.reason ?? '')
   })
 
-  sock.on('auth_qr', ({ qr, ttlMs }) => {
+  client.on('auth_qr', ({ qr, ttlMs }) => {
     if (!config.usePairingCode) {
       console.log(chalk.cyan.bold('\n── QR CODE ──'))
       qrcode.generate(qr, { small: true })
@@ -106,18 +106,18 @@ export function connectionHandler(sock) {
 
     if (config.usePairingCode && !isPairingRequested) {
       isPairingRequested = true
-      void requestPairing(sock)
+      void requestPairing(client)
     }
   })
 
-  sock.on('auth_pairing_required', () => {
+  client.on('auth_pairing_required', () => {
     if (config.usePairingCode && !isPairingRequested) {
       isPairingRequested = true
-      void requestPairing(sock)
+      void requestPairing(client)
     }
   })
 
-  sock.on('auth_paired', ({ credentials }) => {
+  client.on('auth_paired', ({ credentials }) => {
     console.log(chalk.green.bold(`\n[WA] Berhasil login sebagai ${credentials.meJid}\n`))
   })
 }

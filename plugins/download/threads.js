@@ -8,7 +8,7 @@ export default {
   help: '<url_threads>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args[0]?.trim()
 
     if (!rawInput) {
@@ -58,7 +58,7 @@ export default {
       const buffer = Buffer.from(await dlRes.arrayBuffer())
 
       if (primaryMedia.type === 'video') {
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'video',
           media: buffer,
           mimetype: 'video/mp4',
@@ -66,7 +66,7 @@ export default {
         }, { quote: m.raw })
       }
 
-      return sock.message.send(m.chat, {
+      return client.message.send(m.chat, {
         type: 'image',
         media: buffer,
         mimetype: 'image/jpeg',

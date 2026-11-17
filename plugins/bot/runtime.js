@@ -383,7 +383,7 @@ export default {
   description: 'Menampilkan dashboard visual telemetri runtime bot dan metrik sistem ultra tajam.',
   typing: true,
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     const startTime = Date.now()
 
     // 1. Durasi uptime bot & server
@@ -495,8 +495,8 @@ export default {
       `  ◦ *Response Latency:* ${pingStr}\n\n` +
       `_Hmph! Aku masih aktif dan kuat nemenin kamu kok, baka! Jangan dipikir aku bakal gampang lelah ya! 😤✨_`
 
-    if (dashboardBuffer && sock?.message?.send) {
-      return sock.message.send(m.chat, {
+    if (dashboardBuffer && client?.message?.send) {
+      return client.message.send(m.chat, {
         type: 'image',
         media: dashboardBuffer,
         caption

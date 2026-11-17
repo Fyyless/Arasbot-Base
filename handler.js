@@ -82,11 +82,11 @@ function resolveJidToPn(jid, chatJid = null) {
   return normalized
 }
 
-function isJidFromBot(jid, sock) {
+function isJidFromBot(jid, client) {
   if (!jid) return false
   const normalized = normalizeJid(jid)
   if (normalized === '0@s.whatsapp.net') return true
-  const creds = sock?.getCredentials?.()
+  const creds = client?.getCredentials?.()
   const botPn = stripDeviceId(creds?.meJid)
   const botLid = stripDeviceId(creds?.meLid)
   const candidates = [botPn, botLid].filter(Boolean)
@@ -155,7 +155,7 @@ export function extractCommand(text) {
   return { prefix: '', command: '' }
 }
 
-function serializeQuoted(context, chatJid, isGroup, sock) {
+function serializeQuoted(context, chatJid, isGroup, client) {
   if (!context?.quotedMessage) return null
 
   const qMsg = unwrapMessage(context.quotedMessage) || context.quotedMessage
@@ -202,8 +202,8 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
   }
 
   lazy(quoted, 'fromMe', () =>
-    isJidFromBot(quoted.sender, sock) ||
-    isJidFromBot(quoted.rawParticipant, sock) ||
+    isJidFromBot(quoted.sender, client) ||
+    isJidFromBot(quoted.rawParticipant, client) ||
     originalNode?.attrs?.fromMe === 'true'
   )
 
@@ -241,12 +241,12 @@ function serializeQuoted(context, chatJid, isGroup, sock) {
     })
   }
 
-  quoted.download = async () => sock.message.downloadBytes(qMsg)
+  quoted.download = async () => client.message.downloadBytes(qMsg)
 
   return quoted
 }
 
-export function serializeMessage(event, sock) {
+export function serializeMessage(event, client) {
   if (!event?.message) return null
 
   const realMessage = unwrapMessage(event.message) || event.message
@@ -340,9 +340,9 @@ export function serializeMessage(event, sock) {
       .filter(Boolean)
   }
 
-  lazy(m, 'quoted', () => serializeQuoted(context, m.chat, m.isGroup, sock))
+  lazy(m, 'quoted', () => serializeQuoted(context, m.chat, m.isGroup, client))
 
-  m.groupMetadata = (jid = m.chat) => getGroupMetadata(jid, sock)
+  m.groupMetadata = (jid = m.chat) => getGroupMetadata(jid, client)
 
   if (m.isGroup) {
     Object.defineProperties(m, {
@@ -360,8 +360,8 @@ export function serializeMessage(event, sock) {
       },
       isBotAdmin: {
         get() {
-          if (isJidFromBot(this.sender, sock)) return true
-          const creds = sock.getCredentials?.()
+          if (isJidFromBot(this.sender, client)) return true
+          const creds = client.getCredentials?.()
           const botPn = stripDeviceId(creds?.meJid)
           const botLid = stripDeviceId(creds?.meLid)
           return isAdminInGroup(this.chat, botPn) || isAdminInGroup(this.chat, botLid)
@@ -383,7 +383,7 @@ export function serializeMessage(event, sock) {
 
     const mentions = options.mentions || (m.sender ? [m.sender] : [])
 
-    return sock.message.send(m.chat, payload, {
+    return client.message.send(m.chat, payload, {
       quote: m.raw,
       mentions,
       ...options
@@ -391,7 +391,7 @@ export function serializeMessage(event, sock) {
   }
 
   m.react = (emoji) => {
-    return sock.message.send(m.chat, {
+    return client.message.send(m.chat, {
       type: 'reaction',
       emoji,
       target: m.key
@@ -409,7 +409,7 @@ export function serializeMessage(event, sock) {
     }
   }
 
-  m.download = async () => sock.message.downloadBytes(event.message)
+  m.download = async () => client.message.downloadBytes(event.message)
 
   return m
 }

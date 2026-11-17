@@ -8,7 +8,7 @@ export default {
   help: '<url_instagram>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args[0]?.trim()
 
     if (!rawInput) {
@@ -58,14 +58,14 @@ export default {
           const buffer = Buffer.from(await dlRes.arrayBuffer())
 
           if (item.type === 'video') {
-            await sock.message.send(m.chat, {
+            await client.message.send(m.chat, {
               type: 'video',
               media: buffer,
               mimetype: 'video/mp4',
               caption: i === 0 ? caption : undefined
             }, { quote: i === 0 ? m.raw : undefined })
           } else {
-            await sock.message.send(m.chat, {
+            await client.message.send(m.chat, {
               type: 'image',
               media: buffer,
               mimetype: 'image/jpeg',

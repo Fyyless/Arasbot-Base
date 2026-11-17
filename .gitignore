@@ -2,10 +2,17 @@
 node_modules/
 package-lock.json
 
-# WhatsApp Session (PENTING: Jangan sampai ke-upload!)
+# WhatsApp Session & SQLite Databases (PENTING: Jangan sampai ke-upload!)
 session/
 *.session
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
 *.sqlite-journal
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
 
 # Temporary & Cache
 tmp/

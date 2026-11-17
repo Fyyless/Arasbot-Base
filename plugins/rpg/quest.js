@@ -17,9 +17,9 @@ export default {
   category: 'rpg',
   description: 'Misi Harian (Daily Quest) dengan bonus Gold, EXP, dan Crate',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock)
+    const stats = await ensurePlayer(m, client)
     if (!stats) return
 
     const { player } = stats
@@ -39,7 +39,7 @@ export default {
         )
       }
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🎁 Hadiah Misi Harian Diklaim')
         .setBody(
           `Kerja bagus, *${player.name}*! Nih hadiah misi harianmu hari ini! 😤✨\n\n` +
@@ -72,7 +72,7 @@ export default {
     })
 
     const crateMeta = ITEMS[DAILY_QUEST_GRAND_BONUS.item]
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('📜 Misi Harian Guild')
       .setBody(
         `Tanggal Reset: *${state.dateKey} (00:00 WIB)* • Progres: *${doneCount}/3*\n\n` +

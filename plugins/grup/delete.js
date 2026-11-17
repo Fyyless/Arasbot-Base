@@ -15,7 +15,7 @@ contoh penggunaan:
   help: '(reply pesan)',
   typing: true,
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     if (!m.quoted) {
       return m.reply('B-Baka! Reply pesan yang mau kamu suruh aku hapus dulu dong! 💢😤')
     }
@@ -46,7 +46,7 @@ contoh penggunaan:
     }
 
     try {
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'revoke',
         target: {
           remoteJid: m.chat,

@@ -15,7 +15,7 @@ export default {
   description: 'Mendeteksi apakah pengirim pesan menggunakan bot WhatsApp (Model 4-Pillar Verification Check).',
   onlyOwner: true,
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     const targetMsg = m.quoted ? m.quoted : m
     const result = analyzeMessageBot(targetMsg)
 
@@ -61,7 +61,7 @@ export default {
 
       // Mulai Tantangan Captcha 45 Detik (Sama persis seperti AntiBot grup)
       return startCaptchaChallenge({
-        sock,
+        client,
         chat: m.chat,
         sender: targetSender,
         mention: targetMention,
@@ -74,7 +74,7 @@ export default {
       const code = generateCaptchaCode(8)
       const captchaBuf = await generateCaptchaImage(code).catch(() => null)
 
-      if (captchaBuf && sock?.message?.send) {
+      if (captchaBuf && client?.message?.send) {
         const captchaCaption =
           `🚨 *TANTANGAN VERIFIKASI ANTIBOT* 🤖💢\n\n` +
           `Hmph! ${targetMention} terdeteksi memiliki indikator mencurigakan (${result.keyakinan})!\n` +
@@ -83,7 +83,7 @@ export default {
           `📱 *Device ID:* ${targetDeviceId}\n\n` +
           `_Buktikan kalau kamu bukan bot liar, baka! 😤💨_`
 
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'image',
           media: captchaBuf,
           caption: captchaCaption

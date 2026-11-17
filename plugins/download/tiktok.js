@@ -8,7 +8,7 @@ export default {
   help: '<url_tiktok>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args[0]?.trim()
 
     if (!rawInput) {
@@ -48,7 +48,7 @@ export default {
             const imgRes = await fetch(images[i], { signal: AbortSignal.timeout(20000) })
             const imgBuffer = Buffer.from(await imgRes.arrayBuffer())
 
-            await sock.message.send(m.chat, {
+            await client.message.send(m.chat, {
               type: 'image',
               media: imgBuffer,
               caption: i === 0 ? caption : undefined
@@ -91,7 +91,7 @@ export default {
 
       const videoBuffer = Buffer.from(await videoRes.arrayBuffer())
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'video',
         media: videoBuffer,
         mimetype: 'video/mp4',

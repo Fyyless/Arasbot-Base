@@ -28,10 +28,10 @@ export default {
   category: 'rpg',
   description: 'Kandang Pet Adventurer: Adopsi Anjing/Rubah/Naga, Beri Makan, & Pilih Pet Aktif',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
     const sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock)
+    const stats = await ensurePlayer(m, client)
     if (!stats) return
 
     const { player, activePet } = stats
@@ -43,7 +43,7 @@ export default {
       const petMeta = PETS[petId]
 
       if (!petMeta) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🐾 Adopsi Peliharaan Guild')
           .setBody(
             `Pilih peliharaan setia buat nemenin petualanganmu! Jangan lupa dikasih makan nanti ya! 😤🐾\n\n` +
@@ -99,7 +99,7 @@ export default {
 
       const foodCount = getItemCount(m.sender, 'pet_food')
       if (foodCount <= 0) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🦴 Makanan Pet Habis')
           .setBody(`Stok *Makanan Pet* di tasmu kosong tuh! Beli dulu sana di Toko Guild, kasihan Pet-nya kelaparan! 😤`)
           .addReply('🦴 Beli 5 Makanan Pet', '.buy pet_food 5', { icon: 'REVIEW' })
@@ -175,7 +175,7 @@ export default {
       `\n\n` +
       formatSection('📋 *Daftar Adopsi Pet*', catalogRows)
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle(`🐾 Kandang Pet — ${player.name}`)
       .setBody(body)
 

@@ -15,6 +15,7 @@ import {
 } from '../../db/rpg.js'
 import {
   applyCommandFooter,
+  ensureMapAction,
   ensurePlayer,
   randomInt,
   formatSection,
@@ -39,11 +40,12 @@ export default {
   category: 'rpg',
   description: 'Kebun Herbal & Alkimia Pasif: Tanam bibit, panen tanaman, & racik ramuan langka',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
     const sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
+    if (!await ensureMapAction(m, client, stats, 'garden')) return
 
     const { player, activePet } = stats
     const totalSlots = Math.max(2, Math.min(5, player.garden_slots || 2))
@@ -65,7 +67,7 @@ export default {
         garden_slots: nextSlot
       })
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('📐 Petak Kebun Diperluas')
         .setBody(
           `Selamat! Lahan kebun *${player.name}* sekarang bertambah jadi *${nextSlot} Petak*! 🌱✨\n` +
@@ -108,7 +110,7 @@ export default {
       addItemsBatch(player.jid, harvested)
       const completed = advanceQuestProgress(player.jid, 'garden', readyPlots.length)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🌾 Panen Kebun Berhasil')
         .setBody(
           `Yeay! Kamu berhasil memanen *${readyPlots.length} Petak* kebun${foxActive ? ' *(+Bonus Rubah Hoki!)*' : ''}! 😤✨\n\n` +
@@ -129,7 +131,7 @@ export default {
       const seedKey = resolveSeedKey(seedRaw)
 
       if (!seedKey) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🌱 Pilih Bibit untuk Ditanam')
           .setBody(
             `Ketik *.tanam [herb/berry/spore/lotus] [jumlah]* atau pilih dari stok bibitmu di bawah!\n\n` +
@@ -161,7 +163,7 @@ export default {
       const seedMeta = SEEDS[seedKey]
       if (ownedSeeds <= 0) {
         const itemMeta = ITEMS[seedKey]
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🌰 Stok Bibit Habis')
           .setBody(
             `Kamu belum punya *${seedMeta.emoji} ${seedMeta.name}* di tas!\n` +
@@ -186,7 +188,7 @@ export default {
       const completed = advanceQuestProgress(player.jid, 'garden', plantCount)
       const mins = Math.round(seedMeta.growMs / 60000)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🌱 Bibit Berhasil Ditanam')
         .setBody(
           `Sip! Kamu menanam *${plantCount}x ${seedMeta.emoji} ${seedMeta.name}* di Petak ${freePlots.slice(0, plantCount).join(', ')}!\n\n` +
@@ -228,7 +230,7 @@ export default {
       .map((s) => `${s.emoji} ${s.name}: *${getItemCount(player.jid, s.id)}x*`)
 
     const nextCost = GARDEN_EXPANSIONS[totalSlots + 1]
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle(`🌾 Kebun Herbal (${totalSlots}/5 Petak)`)
       .setBody(
         `Tanam bibit, tunggu sambil grinding, lalu panen buat diracik di Meja Alkimia! 😤🌿\n\n` +

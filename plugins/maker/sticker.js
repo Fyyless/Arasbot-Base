@@ -8,7 +8,7 @@ export default {
   category: 'maker',
   description: 'Mengubah gambar atau video menjadi stiker WhatsApp dengan metadata EXIF.',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const targetMsg = m.quoted && (m.quoted.isMedia || m.quoted.mime || m.quoted.type?.includes('Message'))
       ? m.quoted
       : (m.isMedia ? m : (m.quoted || m))
@@ -35,7 +35,7 @@ export default {
       author
     })
 
-    await sock.message.send(m.chat, {
+    await client.message.send(m.chat, {
       type: 'sticker',
       media: stickerBuffer,
       isAnimated

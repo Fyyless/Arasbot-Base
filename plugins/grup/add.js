@@ -23,8 +23,8 @@ contoh penggunaan:
   onlyAdmin: true,
   typing: true,
 
-  async execute(m, { sock, args }) {
-    return executeParticipantAction(m, { sock, args }, {
+  async execute(m, { client, args }) {
+    return executeParticipantAction(m, { client, args }, {
       method: 'addParticipants',
       action: 'add',
       successTitle: 'Hmph, orangnya udah berhasil aku masukin ya! Jangan GR dulu! 😤✨',

@@ -8,7 +8,7 @@ export default {
   help: '<judul_lagu/url_youtube>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const input = args.join(' ').trim()
 
     if (!input) {
@@ -44,7 +44,7 @@ export default {
       const audioRes = await fetch(download, { signal: AbortSignal.timeout(60000) })
       const audioBuffer = Buffer.from(await audioRes.arrayBuffer())
 
-      return sock.message.send(m.chat, {
+      return client.message.send(m.chat, {
         type: 'audio',
         media: audioBuffer,
         mimetype: 'audio/mp4',

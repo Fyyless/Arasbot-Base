@@ -7,7 +7,7 @@ import { Button } from '../lib/messageBuilder.js'
 import { isGroupFeatureEnabled, getGroupGreeting } from '../db/group.js'
 import { getCachedGroupMetadata, getGroupMetadata } from '../db/groupCache.js'
 
-async function sendAudioMedia(sock, jid, input) {
+async function sendAudioMedia(client, jid, input) {
   if (!input) return
   try {
     let buffer
@@ -27,7 +27,7 @@ async function sendAudioMedia(sock, jid, input) {
       return
     }
 
-    await sock.message.send(jid, {
+    await client.message.send(jid, {
       type: 'audio',
       media: buffer,
       mimetype: 'audio/mp4',
@@ -89,7 +89,7 @@ export function resolveVariables(text, { participant, group, desc, size }) {
     .replace(/@time/g, getJakartaTime())
 }
 
-export async function handleGroupParticipant(event, sock) {
+export async function handleGroupParticipant(event, client) {
   const jid = event?.groupJid || event?.chatJid
   const action = String(event?.action || '').toLowerCase()
 
@@ -117,7 +117,7 @@ export async function handleGroupParticipant(event, sock) {
   if (!customText || !customText.trim()) return
 
   // Filter agar tidak menyapa bot sendiri
-  const creds = sock.getCredentials?.()
+  const creds = client.getCredentials?.()
   const botPn = creds?.meJid?.split(':')[0]?.split('@')[0]
   const botLid = creds?.meLid?.split(':')[0]?.split('@')[0]
 
@@ -133,7 +133,7 @@ export async function handleGroupParticipant(event, sock) {
   // Dapatkan metadata grup terkini untuk resolusi variabel
   let groupMeta = getCachedGroupMetadata(jid)
   if (!groupMeta) {
-    groupMeta = await getGroupMetadata(jid, sock).catch(() => null)
+    groupMeta = await getGroupMetadata(jid, client).catch(() => null)
   }
 
   const groupName = groupMeta?.subject || 'Grup'
@@ -174,10 +174,10 @@ export async function handleGroupParticipant(event, sock) {
     }
 
     try {
-      await sock.presence.sendChatstate(jid, { state: 'composing' }).catch(() => {})
+      await client.presence.sendChatstate(jid, { state: 'composing' }).catch(() => {})
       await new Promise((res) => setTimeout(res, 1200))
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setBody(resolvedText)
         .setFooter(footerText)
         .addReply(btnLabel, isWelcome ? 'selamat_datang' : 'sampai_jumpa', { icon: 'REVIEW' })
@@ -197,7 +197,7 @@ export async function handleGroupParticipant(event, sock) {
       try {
         const fallbackCaption = `${resolvedText}\n\n_${footerText}_`
         if (useVid && mediaUrl) {
-          await sock.message.send(jid, {
+          await client.message.send(jid, {
             type: 'video',
             media: mediaUrl,
             caption: fallbackCaption,
@@ -205,14 +205,14 @@ export async function handleGroupParticipant(event, sock) {
             mentions: [cleanJid]
           }, { quote: quotedWelcomeLeft })
         } else if (useImg && mediaUrl) {
-          await sock.message.send(jid, {
+          await client.message.send(jid, {
             type: 'image',
             media: mediaUrl,
             caption: fallbackCaption,
             mentions: [cleanJid]
           }, { quote: quotedWelcomeLeft })
         } else {
-          await sock.message.send(jid, fallbackCaption, {
+          await client.message.send(jid, fallbackCaption, {
             mentions: [cleanJid],
             quote: quotedWelcomeLeft
           })
@@ -228,7 +228,7 @@ export async function handleGroupParticipant(event, sock) {
         ? config.welcomeLeft?.welcomeaudio
         : config.welcomeLeft?.leftaudio
       if (audioUrl) {
-        await sendAudioMedia(sock, jid, audioUrl)
+        await sendAudioMedia(client, jid, audioUrl)
       }
     }
   }

@@ -8,7 +8,7 @@ export default {
   help: '<url_youtube>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args[0]?.trim()
 
     if (!rawInput) {
@@ -65,7 +65,7 @@ export default {
 
         const vidBuffer = Buffer.from(await vidRes.arrayBuffer())
 
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'video',
           media: vidBuffer,
           mimetype: 'video/mp4',
@@ -77,7 +77,7 @@ export default {
           try {
             const thumbRes = await fetch(tumbnail, { signal: AbortSignal.timeout(15000) })
             const thumbBuffer = Buffer.from(await thumbRes.arrayBuffer())
-            return sock.message.send(m.chat, {
+            return client.message.send(m.chat, {
               type: 'image',
               media: thumbBuffer,
               caption: `${caption}\n\n🚀 *Direct Link Unduhan:*\n${chosenVideo.download_url}`

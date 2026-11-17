@@ -26,12 +26,12 @@ export default {
   category: 'rpg',
   description: 'Cek Kartu Profil Adventurer, Isi Tas (Inventory), Status Alat, & Heal/Makan',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
 
     // 1. HEAL / MINUM POTION / MAKAN STEAK (.heal / .makan / .use)
     if (['heal', 'makan', 'use'].includes(cmd)) {
-      const stats = await ensurePlayer(m, sock)
+      const stats = await ensurePlayer(m, client)
       if (!stats) return
 
       const { player, totalMaxHp } = stats
@@ -73,7 +73,7 @@ export default {
         const erCount = getItemCount(m.sender, 'elixir_raja')
         const stCount = getItemCount(m.sender, 'steak')
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🧪 Pemulihan HP & Stamina')
           .setBody(
             `Pilih obat atau makanan dari tasmu untuk memulihkan diri!\n\n` +
@@ -134,7 +134,7 @@ export default {
 
     // 2. CEK ISI TAS / INVENTORY (.inv / .tas / .bag)
     if (['inv', 'tas', 'bag', 'inventory'].includes(cmd)) {
-      const stats = await ensurePlayer(m, sock)
+      const stats = await ensurePlayer(m, client)
       if (!stats) return
 
       const rows = getInventory(m.sender)
@@ -179,7 +179,7 @@ export default {
         ? `\n\n_Tas kamu masih kosong melompong tuh! Sana kerja lewat \`.nambang\`, \`.mancing\`, atau \`.berburu\`, baka! 😤_`
         : ''
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle(`🎒 Isi Tas — ${stats.player.name}`)
         .setBody(sections.join('\n\n') + emptyNote)
 
@@ -196,7 +196,7 @@ export default {
 
     // 3. CEK ALAT KERJA & EQUIPMENT (.alat / .equip / .tools)
     if (['alat', 'equip', 'tools'].includes(cmd)) {
-      const stats = await ensurePlayer(m, sock)
+      const stats = await ensurePlayer(m, client)
       if (!stats) return
 
       const { tools, bonusAtk, bonusDef, bonusHp } = stats
@@ -237,7 +237,7 @@ export default {
         ])
       )
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🔨 Peralatan & Senjata')
         .setBody(sections.join('\n\n'))
         .addReply('🔧 Repair Semua', '.repair all', { icon: 'REVIEW' })
@@ -251,20 +251,21 @@ export default {
     }
 
     // 4. KARTU PROFIL ADVENTURER (.profile / .me / .stat)
-    const explicitTarget = await resolveRpgTarget(m, sock, { args })
+    const explicitTarget = await resolveRpgTarget(m, client, { args })
     let stats = getPlayerStats(explicitTarget || m.sender)
 
     if (!stats) {
       if (explicitTarget && explicitTarget !== m.sender) {
         return m.reply('Hmph! Member yang kamu tag belum terdaftar sebagai Adventurer tahu! 😤')
       }
-      stats = await ensurePlayer(m, sock)
+      stats = await ensurePlayer(m, client)
       if (!stats) return
     }
 
-    const { player, classInfo, tools, totalAtk, totalDef, totalMaxHp, critRate, bankCap, activePet } = stats
+    const { player, classInfo, mapInfo, tools, totalAtk, totalDef, totalMaxHp, critRate, bankCap, activePet } = stats
     const expNeed = expRequiredForLevel(player.level)
     const petMeta = activePet ? PETS[activePet.pet_id] : null
+    const mapBadge = mapInfo ? `${mapInfo.emoji} ${mapInfo.name}` : '🏡 Desa Guild'
 
     const wTier = TOOL_TIERS[tools.weapon.tier]
     const aTier = TOOL_TIERS[tools.armor.tier]
@@ -274,6 +275,7 @@ export default {
     const caption =
       `H-hmph! Nih kartu statusmu, jangan sok kuat dulu sebelum levelmu tinggi ya! 😤✨\n\n` +
       formatSection(`👤 *${player.name}* (${classInfo.emoji} ${classInfo.name} Lv.${player.level}${player.rebirth > 0 ? ` • R${player.rebirth}` : ''})`, [
+        `📍 *Lokasi Map:* ${mapBadge}`,
         `✨ *EXP:* ${player.exp}/${expNeed}`,
         `❤️ *HP:* ${player.hp}/${totalMaxHp}`,
         `⚡ *Stamina:* ${player.stamina}/${player.max_stamina}`,
@@ -292,13 +294,13 @@ export default {
 
     const cardBuffer = await renderProfileCard(stats).catch(() => null)
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('🪪 Kartu Profil Adventurer')
       .setBody(caption)
+      .addReply('🗺️ Peta & Ekspedisi', '.map', { icon: 'REVIEW' })
       .addReply('🎒 Isi Tas', '.inv', { icon: 'REVIEW' })
       .addReply('📜 Misi Harian', '.quest', { icon: 'REVIEW' })
       .addReply('🧪 Heal', '.heal', { icon: 'REVIEW' })
-      .addReply('🌟 Rebirth', '.rebirth', { icon: 'REVIEW' })
       .addReply('🏰 Menu RPG', '.rpg', { icon: 'REVIEW' })
     applyCommandFooter(btn)
 

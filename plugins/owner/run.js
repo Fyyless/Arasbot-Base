@@ -69,13 +69,13 @@ export default {
   help: '<code> atau reply kode',
   onlyOwner: true,
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     const { code, error } = await getCode(m)
     if (error) return m.reply(`❌ ${error}`)
     if (!code) return m.reply('❌ Kode kosong.')
 
     try {
-      const output = await runUserCode(code, m, sock)
+      const output = await runUserCode(code, m, client)
       return m.reply(output)
     } catch (err) {
       return m.reply(`❌ Kode gagal dijalankan: ${err?.message || err}`)

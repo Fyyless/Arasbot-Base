@@ -20,7 +20,7 @@ export default {
   category: 'maker',
   description: 'Menggabungkan dua emoji menjadi satu stiker mashup dari Google Emoji Kitchen.',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args.join(' ').trim()
     const emojis = extractTwoEmojis(rawInput)
 
@@ -64,7 +64,7 @@ export default {
         author: `${emoji1} + ${emoji2}`
       })
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'sticker',
         media: stickerBuffer,
         isAnimated

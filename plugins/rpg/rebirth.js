@@ -12,9 +12,9 @@ export default {
   category: 'rpg',
   description: 'Evolusi Class Tier 2 & Rebirth untuk bonus stat serta multiplier Gold/EXP permanen',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock)
+    const stats = await ensurePlayer(m, client)
     if (!stats) return
 
     const { player, baseClassInfo } = stats
@@ -79,7 +79,7 @@ export default {
       const newStats = getPlayerStats(player.jid)
       const cardBuffer = await renderProfileCard(newStats).catch(() => null)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle(`🌟 Rebirth x${newRebirth} Berhasil`)
         .setBody(
           `Luar biasa, *${player.name}*! Kamu resmi berevolusi menjadi *${evolved.emoji} ${evolved.name}* (*Rebirth x${newRebirth}*)! 😤✨\n\n` +
@@ -101,7 +101,7 @@ export default {
     }
 
     // 2. DASHBOARD REBIRTH & EVOLUSI CLASS (.rebirth / .evolusi)
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle(`🌟 Rebirth & Evolusi (Ke-${req.nextRebirth})`)
       .setBody(
         `Sudah kuat dan siap lahir kembali dengan kekuatan baru, *${player.name}*? 😤🔥\n\n` +

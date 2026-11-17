@@ -21,7 +21,9 @@ import {
 import {
   applyCommandFooter,
   activeDungeons,
+  activeMapBosses,
   activeRaids,
+  ensureMapAction,
   ensurePlayer,
   randomInt,
   calculatePlayerHit,
@@ -32,11 +34,13 @@ import {
   formatSection,
   formatLevelUpBanner,
   formatQuestNotice,
-  sendActionNotice
+  sendActionNotice,
+  sendPrivateButton
 } from '../../lib/rpg/combat.js'
 import { renderBossCard } from '../../lib/rpg/card.js'
+import { handleMapBossTurn } from './world_events.js'
 
-function buildDungeonHud(sock, session, stats) {
+function buildDungeonHud(client, session, stats) {
   const { player, classInfo, totalMaxHp } = stats
   const m = session.monster
 
@@ -54,7 +58,7 @@ function buildDungeonHud(sock, session, stats) {
     `\n\n` +
     formatSection('📜 *Log Pertarungan*', session.logs)
 
-  const btn = new Button(sock)
+  const btn = new Button(client)
     .setTitle(`🏰 Lantai ${session.floor} — ${session.dungeonName}`)
     .setBody(body)
     .addReply('⚔️ Serang Biasa', '.serang', { icon: 'REVIEW' })
@@ -71,25 +75,30 @@ export default {
   category: 'rpg',
   description: 'Pertarungan Turn-Based Dungeon (5 Lantai) & World Boss Raid Grup',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     let cmd = m.command
     let sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
 
     // Smart routing untuk shortcut .serang / .attack / .skill / .kabur
     if (['serang', 'attack', 'skill', 'kabur'].includes(cmd)) {
       if (cmd === 'kabur') {
+        if (!activeDungeons.has(m.sender) && activeMapBosses.has(stats.player.jid)) {
+          return handleMapBossTurn(m, client, stats, 'run')
+        }
         cmd = 'dungeon'
         sub = 'run'
       } else if (activeDungeons.has(m.sender)) {
         sub = cmd === 'skill' ? 'skill' : 'attack'
         cmd = 'dungeon'
+      } else if (activeMapBosses.has(stats.player.jid)) {
+        return handleMapBossTurn(m, client, stats, cmd === 'skill' ? 'skill' : 'attack')
       } else if (m.isGroup && activeRaids.has(m.chat)) {
         sub = cmd === 'skill' ? 'skill' : 'attack'
         cmd = 'raid'
       } else {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('⚔️ Tidak Ada Pertarungan')
           .setBody(`Kamu lagi nggak berada di dalam Dungeon maupun Boss Raid! Masuk dulu sebelum mukul angin, baka! 😤`)
           .addReply('🏰 Masuk Dungeon', '.dungeon', { icon: 'REVIEW' })
@@ -112,9 +121,10 @@ export default {
       // 1. Spawn Raid Baru jika belum ada
       if (!raid || sub === 'spawn') {
         if (!raid || raid.hp <= 0) {
+          if (!await ensureMapAction(m, client, stats, 'raid')) return
           const cd = checkRpgCooldown(m.chat, 'group_raid_spawn', 5 * 60 * 1000)
           if (cd.onCooldown && !m.isOwner) {
-            return sendActionNotice(m, sock, {
+            return sendActionNotice(m, client, {
               title: '⏳ Raid Cooldown',
               text: `World Boss baru aja dikalahkan! Tunggu *${cd.remainingText}* lagi sebelum memanggil Boss berikutnya!`,
               cmd: '.raid',
@@ -142,7 +152,7 @@ export default {
             `📦 *Bonus Top 3:* ${ITEMS[raid.crateReward].emoji} ${ITEMS[raid.crateReward].name}`
           ])
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🐲 World Boss Raid')
           .setBody(body)
           .addReply('⚔️ Serang Boss', '.serang', { icon: 'REVIEW' })
@@ -161,7 +171,7 @@ export default {
 
         const hitCd = checkRpgCooldown(m.sender, 'raid_hit', 6 * 1000)
         if (hitCd.onCooldown) {
-          return sendActionNotice(m, sock, {
+          return sendActionNotice(m, client, {
             title: '⏳ Jeda Serangan Boss',
             text: `Tarik napas dulu *${hitCd.remainingText}* sebelum menyerang Boss lagi!`,
             cmd: retryCmd,
@@ -174,7 +184,7 @@ export default {
         }
 
         if (player.hp <= 15) {
-          return sendActionNotice(m, sock, {
+          return sendActionNotice(m, client, {
             title: '❤️ Darah Kritis',
             text: `Darahmu kritis (*${player.hp} HP*)! Pulihkan dulu pakai Potion sebelum maju lawan Boss, baka!`,
             cmd: '.heal',
@@ -187,7 +197,7 @@ export default {
         }
 
         if (useSkill && player.stamina < classInfo.skill.staminaCost) {
-          return sendActionNotice(m, sock, {
+          return sendActionNotice(m, client, {
             title: '⚡ Stamina Tidak Cukup',
             text: `Stamina kamu kurang buat pakai *${classInfo.skill.name}* (Butuh *${classInfo.skill.staminaCost}⚡*, sisa *${player.stamina}⚡*)!`,
             cmd: '.serang',
@@ -223,7 +233,7 @@ export default {
             .slice(0, 3)
             .map((p, i) => `${i + 1}. *${p.name}* — ${p.damage.toLocaleString('id-ID')} DMG`)
 
-          const btn = new Button(sock)
+          const btn = new Button(client)
             .setTitle(`${raid.emoji} ${raid.name}`)
             .setBody(
               formatSection(`💥 *Serangan ${player.name}*`, [
@@ -275,7 +285,7 @@ export default {
           )
         }
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🏆 World Boss Dikalahkan')
           .setBody(
             `Serangan terakhir dari *${player.name}* merobohkan *${raid.emoji} ${raid.name}*! Lumayan kompak juga kalian! 😤✨\n\n` +
@@ -285,8 +295,10 @@ export default {
           .addReply('🏦 Simpan Gold', '.nabung all', { icon: 'REVIEW' })
         applyCommandFooter(btn)
 
+        btn.setContextInfo({ mentionedJid: mentions })
         return btn.send(m.chat, {
           quoted: m.raw,
+          mentions,
           contextInfo: { mentionedJid: mentions }
         })
       }
@@ -311,14 +323,15 @@ export default {
       const mpOwned = getItemCount(m.sender, 'mega_potion')
 
       if (pOwned <= 0 && mpOwned <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '🧪 Potion Habis',
           text: `Stok *HP Potion* di tasmu habis! Pilih Serang atau Kabur sekarang!`,
           cmd: '.serang',
           buttons: [
             { label: '⚔️ Serang Biasa', id: '.serang' },
             { label: '🏃 Kabur', id: '.kabur' }
-          ]
+          ],
+          privateTargets: [player.jid, m.sender]
         })
       }
 
@@ -342,8 +355,8 @@ export default {
       ]
 
       const refreshed = getPlayerStats(m.sender)
-      const hud = buildDungeonHud(sock, session, refreshed)
-      return hud.send(m.chat, { quoted: m.raw })
+      const hud = buildDungeonHud(client, session, refreshed)
+      return sendPrivateButton(hud, m, client, [player.jid, m.sender])
     }
 
     // 3. Aksi Serang / Skill di dalam Dungeon (.dungeon attack / .dungeon skill / .serang / .skill)
@@ -354,7 +367,7 @@ export default {
 
       const useSkill = sub === 'skill'
       if (useSkill && player.stamina < classInfo.skill.staminaCost) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Tidak Cukup',
           text: `Stamina kurang buat pakai *${classInfo.skill.name}* (Butuh *${classInfo.skill.staminaCost}⚡*, sisa *${player.stamina}⚡*)! Gunakan *Serang Biasa*.`,
           cmd: '.serang',
@@ -362,7 +375,8 @@ export default {
             { label: '⚔️ Serang Biasa', id: '.serang' },
             { label: '🧪 Minum Potion', id: '.dungeon heal' },
             { label: '🏃 Kabur', id: '.kabur' }
-          ]
+          ],
+          privateTargets: [player.jid, m.sender]
         })
       }
 
@@ -379,6 +393,12 @@ export default {
 
         const floorData = DUNGEONS[session.floor]
         const rewards = rollDungeonRewards(floorData, stats)
+        const mapBonus = stats.mapInfo.id === 'puncak_naga' ? 1.30 : stats.mapInfo.id === 'gua_kristal' ? 1.15 : 1.0
+        rewards.gold = Math.round(rewards.gold * mapBonus)
+        rewards.exp = Math.round(rewards.exp * mapBonus)
+        if (stats.mapInfo.id === 'puncak_naga' && Math.random() < 0.25) {
+          rewards.obtainedItems.sisik_naga = (rewards.obtainedItems.sisik_naga || 0) + 1
+        }
 
         useToolDurability(m.sender, 'weapon', 2)
         useToolDurability(m.sender, 'armor', 2)
@@ -394,7 +414,7 @@ export default {
         const lvRes = addGoldAndExp(m.sender, rewards.gold, rewards.exp)
         const dgQuests = advanceQuestProgress(m.sender, 'dungeon', 1)
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle(`🏆 Lantai ${session.floor} Ditaklukkan`)
           .setBody(
             `Hmph, hebat juga! ${hit.skillName} milikmu ngasih *${hit.totalDmg} DMG*${hit.isCrit ? ' *(Critical!)*' : ''} dan numbangin *${session.monster.emoji} ${session.monster.name}*! 😤✨\n\n` +
@@ -432,7 +452,7 @@ export default {
           gold: Math.max(0, player.gold - penaltyGold)
         })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('💀 Kamu Tumbang di Dungeon')
           .setBody(
             `I-ih! Makanya jangan nekat kalau belum siap, baka! Untung sempat dievakuasi tim Guild! 😤💢\n\n` +
@@ -459,17 +479,18 @@ export default {
       ]
 
       const refreshed = getPlayerStats(m.sender)
-      const hud = buildDungeonHud(sock, session, refreshed)
-      return hud.send(m.chat, { quoted: m.raw })
+      const hud = buildDungeonHud(client, session, refreshed)
+      return sendPrivateButton(hud, m, client, [player.jid, m.sender])
     }
 
     // 4. Mulai Masuk Lantai Dungeon (.dungeon start [1-5] atau .dungeon [1-5])
     const floorArg = sub === 'start' ? parseInt(args[1] || '0', 10) : parseInt(sub || '0', 10)
     if (floorArg >= 1 && floorArg <= 5) {
       if (session) {
-        const hud = buildDungeonHud(sock, session, stats)
-        return hud.send(m.chat, { quoted: m.raw })
+        const hud = buildDungeonHud(client, session, stats)
+        return sendPrivateButton(hud, m, client, [player.jid, m.sender])
       }
+      if (!await ensureMapAction(m, client, stats, 'dungeon')) return
 
       const floorData = DUNGEONS[floorArg]
       if (player.level < floorData.minLevel) {
@@ -480,7 +501,7 @@ export default {
       }
 
       if (player.hp <= 25) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '❤️ Darah Terlalu Tipis',
           text: `Darahmu tipis banget (*${player.hp}/${totalMaxHp} HP*)! Pulihkan dulu sebelum masuk Dungeon, baka!`,
           cmd: '.heal',
@@ -493,7 +514,7 @@ export default {
       }
 
       if (player.stamina < floorData.staminaCost) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Kurang',
           text: `Butuh *${floorData.staminaCost}⚡* buat masuk Lantai ${floorArg} (Sisa: *${player.stamina}⚡*)!`,
           cmd: '.heal energy_drink 1',
@@ -505,7 +526,7 @@ export default {
       }
 
       if (tools.weapon.durability <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '💥 Senjata Rusak',
           text: `Senjatamu rusak (*0/${tools.weapon.max_dur}*)! Perbaiki dulu sebelum masuk Dungeon!`,
           cmd: '.repair weapon',
@@ -536,15 +557,19 @@ export default {
 
       activeDungeons.set(m.sender, session)
       const refreshed = getPlayerStats(m.sender)
-      const hud = buildDungeonHud(sock, session, refreshed)
-      return hud.send(m.chat, { quoted: m.raw })
+      const hud = buildDungeonHud(client, session, refreshed)
+      return sendPrivateButton(hud, m, client, [player.jid, m.sender], {
+        publicIntro: `🏰 @${player.jid.split('@')[0]} memasuki *Lantai ${floorData.floor}: ${floorData.name}*! _(Pertarungan berjalan secara privat ⚔️)_`,
+        publicMentions: [player.jid]
+      })
     }
 
     // 5. Menu Pilih Lantai Dungeon (.dungeon tanpa argumen)
     if (session) {
-      const hud = buildDungeonHud(sock, session, stats)
-      return hud.send(m.chat, { quoted: m.raw })
+      const hud = buildDungeonHud(client, session, stats)
+      return sendPrivateButton(hud, m, client, [player.jid, m.sender])
     }
+    if (!await ensureMapAction(m, client, stats, 'dungeon')) return
 
     const floorSections = Object.values(DUNGEONS).map((d) => {
       const unlocked = player.level >= d.minLevel
@@ -560,7 +585,7 @@ export default {
       `👤 *${player.name}* (Lv.${player.level}) • ❤️ ${player.hp}/${totalMaxHp} • ⚡ ${player.stamina}/${player.max_stamina}\n\n` +
       floorSections.join('\n\n')
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('🏰 Gerbang Dungeon')
       .setBody(body)
 

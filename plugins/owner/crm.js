@@ -41,7 +41,7 @@ function toObject(protoObj) {
 	);
 }
 
-const handler = async (m, { conn, text, command }) => {
+const handler = async (m, { client, text, command }) => {
 	const args = String(text || '')
 		.trim()
 		.split(/\s+/)
@@ -184,9 +184,10 @@ Contoh:
 	const childTree = noChild ? [] : await buildChildTree(crmstore, chatId, messageId, parentSender, 50, 0, 5, new Set(), !noProto, stats);
 
 	if (command === 'relay') {
-		const newParentId = await conn.relayMessage(m.chat, structuredClone(msg.message), relayOptions);
+		const res = await client.message.send(m.chat, structuredClone(msg.message), relayOptions);
+		const newParentId = res?.id || res;
 
-		await relayChildTree(conn, m.chat, childTree, newParentId);
+		await relayChildTree(client, m.chat, childTree, newParentId);
 
 		const replyId = typeof newParentId === 'object' && newParentId !== null ? (newParentId.id || JSON.stringify(newParentId)) : String(newParentId);
 		return m.reply(replyId);
@@ -222,14 +223,15 @@ Contoh:
 
 	if (exportType) {
 		if (text.includes('-file')) {
-			return conn.sendMessage(
+			return client.message.send(
 				m.chat,
 				{
-					document: Buffer.from(files[exportType]),
+					type: 'document',
+					media: Buffer.from(files[exportType]),
 					fileName: exportType === 'relay' ? `${type}.js` : `${exportType}.json`,
 					mimetype: exportType === 'relay' ? 'application/javascript' : 'application/json',
 				},
-				{ quoted: m }
+				{ quote: m.raw }
 			);
 		}
 
@@ -283,21 +285,22 @@ Contoh:
 				return m.reply('Payload terlalu besar untuk snip.');
 			}
 
-			return new AIRich(conn).addText('# 📥️ Raw Snippet').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', imsg).send(m.chat, {
-				quoted: m,
+			return new AIRich(client).addText('# 📥️ Raw Snippet').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', imsg).send(m.chat, {
+				quoted: m.raw,
 				includesSubmessages: false,
 			});
 		}
 
-		return conn.sendMessage(
+		return client.message.send(
 			m.chat,
 			{
-				document: Buffer.from(stringify(inspPayload)),
+				type: 'document',
+				media: Buffer.from(stringify(inspPayload)),
 				fileName: `${type}.json`,
 				mimetype: 'application/json',
 				caption: metadata,
 			},
-			{ quoted: m }
+			{ quote: m.raw }
 		);
 	}
 
@@ -314,44 +317,46 @@ Contoh:
 				return m.reply('Payload terlalu besar untuk snip.');
 			}
 
-			return new AIRich(conn).addText('# ⚡ Relay Snippet').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', relayCode).send(m.chat, {
-				quoted: m,
+			return new AIRich(client).addText('# ⚡ Relay Snippet').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', relayCode).send(m.chat, {
+				quoted: m.raw,
 				includesSubmessages: false,
 			});
 		}
 
-		return conn.sendMessage(
+		return client.message.send(
 			m.chat,
 			{
-				document: Buffer.from(relayCode),
+				type: 'document',
+				media: Buffer.from(relayCode),
 				fileName: `${type}.js`,
 				mimetype: 'application/javascript',
 				caption: metadata,
 			},
-			{ quoted: m }
+			{ quote: m.raw }
 		);
 	}
 
 	if (command === 'adn') {
 		if (isSnip) {
-			return new AIRich(conn).addText('# 📸 AdditionalNode Captured').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', stringifySnippet(adn)).send(m.chat, {
-				quoted: m,
+			return new AIRich(client).addText('# 📸 AdditionalNode Captured').addMetadata(metadata).addSuggest([type, chatId, messageId]).addCode('javascript', stringifySnippet(adn)).send(m.chat, {
+				quoted: m.raw,
 			});
 		}
 
-		return conn.sendMessage(
+		return client.message.send(
 			m.chat,
 			{
-				document: Buffer.from(stringify(adn)),
+				type: 'document',
+				media: Buffer.from(stringify(adn)),
 				fileName: 'additionalNodes.json',
 				mimetype: 'application/json',
 			},
-			{ quoted: m }
+			{ quote: m.raw }
 		);
 	}
 
 	if (command === 'crm2') {
-		return new Button(conn)
+		return new Button(client)
 			.setTitle(capitalize(type))
 			.setBody(metadata + '\n\n' + raw)
 			.setMedia({
@@ -381,7 +386,7 @@ Contoh:
 			.addCopy('Copy Message ID', msgId)
 			.addCopy('Copy Options', options)
 			.send(m.chat, {
-				quoted: m,
+				quoted: m.raw,
 			});
 	}
 };
@@ -393,11 +398,10 @@ export default {
 	description: 'CRM Message & WebSocket Node Inspector & Relay Suite',
 	onlyOwner: true,
 
-	async execute(m, { sock, args }) {
+	async execute(m, { client, args }) {
 		const text = args.join(' ');
 		return handler(m, {
-			conn: sock,
-			sock,
+			client,
 			text,
 			command: m.command,
 			args,
@@ -1004,7 +1008,7 @@ function serializeSender(sender) {
 	return [...sender.jids].sort().join(',');
 }
 
-async function relayChildTree(conn, chat, nodes, parentId) {
+async function relayChildTree(client, chat, nodes, parentId) {
 	const resolvedParentId = typeof parentId === 'object' && parentId !== null ? (parentId.id || parentId.key?.id || parentId) : parentId;
 
 	for (const node of nodes) {
@@ -1029,9 +1033,10 @@ async function relayChildTree(conn, chat, nodes, parentId) {
 			...node.relayOptions,
 		};
 
-		const newChildId = await conn.relayMessage(chat, message, options);
+		const res = await client.message.send(chat, message, options);
+		const newChildId = res?.id || res;
 
-		await relayChildTree(conn, chat, node.children, newChildId);
+		await relayChildTree(client, chat, node.children, newChildId);
 	}
 }
 
@@ -1059,7 +1064,7 @@ function filterAdditionalNodes(nodes) {
 
 function getRelayOptions(node = null) {
 	const additionalAttributes = getNodeAttributes(node);
-	const additionalNodes = filterAdditionalNodes(getNodeContent(node));
+	const customNodes = filterAdditionalNodes(getNodeContent(node));
 
 	const options = {};
 
@@ -1067,8 +1072,8 @@ function getRelayOptions(node = null) {
 		options.additionalAttributes = additionalAttributes;
 	}
 
-	if (additionalNodes.length) {
-		options.additionalNodes = additionalNodes;
+	if (customNodes.length) {
+		options.customNodes = customNodes;
 	}
 
 	return options;
@@ -1209,11 +1214,12 @@ function buildChildScript(nodes, parentVar, path = []) {
 		const childOptions = stringifySnippet(node.relayOptions);
 
 		blocks.push(
-			`const ${varName} = await conn.relayMessage(
+			`const ${varName}Res = await client.message.send(
   m.chat,
   ${indentBlock(childSnippet)},
   ${indentBlock(childOptions)}
-);`
+);
+const ${varName} = ${varName}Res?.id || ${varName}Res;`
 		);
 
 		if (node.children.length) {
@@ -1226,18 +1232,19 @@ function buildChildScript(nodes, parentVar, path = []) {
 
 function buildRelayScript(snippetMessage, options, childTree) {
 	if (!childTree.length) {
-		return `await conn.relayMessage(
+		return `await client.message.send(
   m.chat,
   ${indentBlock(snippetMessage)},
   ${indentBlock(options)}
-);`;
+)`;
 	}
 
-	const parentBlock = `const newParentId = await conn.relayMessage(
+	const parentBlock = `const newParentRes = await client.message.send(
   m.chat,
   ${indentBlock(snippetMessage)},
   ${indentBlock(options)}
-);`;
+);
+const newParentId = newParentRes?.id || newParentRes;`;
 
 	const childBlocks = buildChildScript(childTree, 'newParentId');
 

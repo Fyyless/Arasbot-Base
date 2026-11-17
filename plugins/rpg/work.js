@@ -20,6 +20,7 @@ import {
 } from '../../db/rpg.js'
 import {
   applyCommandFooter,
+  ensureMapAction,
   ensurePlayer,
   randomInt,
   formatDropList,
@@ -76,9 +77,9 @@ export default {
   category: 'rpg',
   description: 'Grinding harian: Nambang, Mancing, Berburu, Nebang, Kerja, & Klaim Daily/Weekly',
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     const cmd = m.command
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
 
     const { player, tools, totalMaxHp } = stats
@@ -90,7 +91,7 @@ export default {
       const cd = checkRpgCooldown(m.sender, actionKey, COOLDOWNS[actionKey])
 
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Suplai Belum Siap',
           text:
             `I-ih rakus banget sih! Kamu kan udah ambil jatah *${isWeekly ? 'Mingguan' : 'Harian'}*, baka! 😤💢\n\n` +
@@ -117,7 +118,7 @@ export default {
         addItemsBatch(m.sender, items)
         const res = addGoldAndExp(m.sender, goldReward, expReward)
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🎁 Klaim Suplai Mingguan')
           .setBody(
             `Hmph! Nih jatah mingguan dari Guild buat kamu! Habisin dengan bijak ya, jangan boros! 😤✨\n\n` +
@@ -148,7 +149,7 @@ export default {
       updatePlayer(m.sender, { hp: totalMaxHp, stamina: player.max_stamina })
       const res = addGoldAndExp(m.sender, goldReward, expReward)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🎁 Klaim Suplai Harian')
         .setBody(
           `Hmph! Nih jatah harianmu udah aku siapin, sekalian aku pulihin HP & Stamina biar nggak pingsan di jalan, baka! 😤✨\n\n` +
@@ -170,9 +171,10 @@ export default {
 
     // 2. KERJA HARIAN GUILD (.kerja / .work)
     if (['kerja', 'work'].includes(cmd)) {
+      if (!await ensureMapAction(m, client, stats, 'work')) return
       const cd = checkRpgCooldown(m.sender, 'work', COOLDOWNS.work)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Kerja Cooldown',
           text: `Istirahat dulu sebentar! Tunggu *${cd.remainingText}* lagi baru ambil kerjaan baru, baka! 😤`,
           cmd: '.kerja',
@@ -186,7 +188,7 @@ export default {
 
       const STAM_COST = 10
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Habis',
           text: `Stamina kamu kurang (*${player.stamina}/${player.max_stamina}*) buat kerja! Pulihkan dulu pakai Potion/Elixir.`,
           cmd: '.heal energy_drink 1',
@@ -205,11 +207,12 @@ export default {
       updatePlayer(m.sender, { stamina: player.stamina - STAM_COST })
       const res = addGoldAndExp(m.sender, baseGold, expGain)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('💼 Pekerjaan Selesai')
         .setBody(
           `_${job.text}._\n\n` +
           formatSection('🎁 *Hasil Kerja*', [
+            `📍 *Wilayah:* ${stats.mapInfo.emoji} ${stats.mapInfo.name}`,
             `🪙 *Upah:* +${formatGold(baseGold)}`,
             `✨ *EXP:* +${expGain} EXP`,
             `⚡ *Stamina:* ${res.player.stamina}/${res.player.max_stamina} (-${STAM_COST})`
@@ -226,9 +229,10 @@ export default {
 
     // 3. MENAMBANG / MINING (.nambang / .mine)
     if (['nambang', 'mine', 'mining'].includes(cmd)) {
+      if (!await ensureMapAction(m, client, stats, 'mine')) return
       const cd = checkRpgCooldown(m.sender, 'mine', COOLDOWNS.mine)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Tambang Cooldown',
           text: `Tambangnya masih berasap! Tunggu *${cd.remainingText}* lagi ya, jangan buru-buru! 😤`,
           cmd: '.nambang',
@@ -242,7 +246,7 @@ export default {
 
       const pickaxe = tools.pickaxe
       if (pickaxe.durability <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '💥 Pickaxe Rusak',
           text: `Pickaxe kamu udah rusak (*0/${pickaxe.max_dur}*)! Perbaiki dulu sebelum nambang lagi!`,
           cmd: '.repair pickaxe',
@@ -255,7 +259,7 @@ export default {
 
       const STAM_COST = 12
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Habis',
           text: `Stamina kamu habis (*${player.stamina}/${player.max_stamina}*)! Pulihkan dulu pakai Energy Elixir atau Steak.`,
           cmd: '.heal energy_drink 1',
@@ -267,7 +271,11 @@ export default {
       }
 
       setRpgCooldown(m.sender, 'mine')
-      const { qtyMult, foxLuck, tier } = getGatherMultipliers(stats, pickaxe)
+      const { qtyMult: baseQtyMult, foxLuck, tier } = getGatherMultipliers(stats, pickaxe)
+      const mapId = stats.mapInfo.id
+      const isDragonPeak = mapId === 'puncak_naga'
+      const isCrystalCave = mapId === 'gua_kristal'
+      const qtyMult = baseQtyMult * (isDragonPeak ? 1.35 : isCrystalCave ? 1.2 : 1.0)
 
       const drops = {
         stone: Math.max(1, Math.round(randomInt(2, 5) * qtyMult)),
@@ -277,17 +285,17 @@ export default {
       if (Math.random() < 0.78 + foxLuck) {
         drops.iron = Math.max(1, Math.round(randomInt(1, 3) * qtyMult))
       }
-      if (tier >= 2 && Math.random() < 0.45 + foxLuck) {
-        drops.gold_ore = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.7)))
+      if ((tier >= 2 || isCrystalCave || isDragonPeak) && Math.random() < (isCrystalCave ? 0.58 : 0.45) + foxLuck) {
+        drops.gold_ore = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.75)))
       }
-      if (tier >= 3 && Math.random() < 0.25 + foxLuck) {
-        drops.diamond = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.5)))
+      if ((tier >= 3 || isDragonPeak || isCrystalCave) && Math.random() < (isDragonPeak ? 0.42 : isCrystalCave ? 0.34 : 0.25) + foxLuck) {
+        drops.diamond = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.55)))
       }
-      if (tier >= 4 && Math.random() < 0.14 + foxLuck) {
-        drops.mythril = 1
+      if ((tier >= 4 || isDragonPeak) && Math.random() < (isDragonPeak ? 0.28 : 0.14) + foxLuck) {
+        drops.mythril = isDragonPeak && tier >= 4 ? randomInt(1, 2) : 1
       }
-      if (Math.random() < 0.12 + (foxLuck * 0.5)) {
-        drops.common_crate = 1
+      if (Math.random() < (isCrystalCave ? 0.16 : 0.12) + (foxLuck * 0.5)) {
+        drops[isCrystalCave || isDragonPeak ? 'rare_crate' : 'common_crate'] = 1
       }
 
       addItemsBatch(m.sender, drops)
@@ -295,17 +303,19 @@ export default {
       updatePlayer(m.sender, { stamina: player.stamina - STAM_COST })
       reduceActivePetHunger(stats)
 
-      const goldBonus = randomInt(40, 110) * tier
-      const expGain = randomInt(35, 70) + (tier * 15)
+      const mapBonusMult = isDragonPeak ? 1.35 : isCrystalCave ? 1.15 : 1.0
+      const goldBonus = Math.round(randomInt(40, 110) * tier * mapBonusMult)
+      const expGain = Math.round((randomInt(35, 70) + (tier * 15)) * mapBonusMult)
       const res = addGoldAndExp(m.sender, goldBonus, expGain)
       const completed = advanceQuestProgress(m.sender, 'mine', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('⛏️ Hasil Menambang')
         .setBody(
-          `Lumayan juga hasil tambangmu kali ini! Jangan lupa dijual atau buat upgrade alat ya! 😤✨\n\n` +
+          `Lumayan juga hasil tambangmu di *${stats.mapInfo.emoji} ${stats.mapInfo.name}*! Jangan lupa dijual atau buat upgrade alat ya! 😤✨\n\n` +
           `📦 *Material Diperoleh*\n${formatDropList(drops)}\n\n` +
           formatSection('📊 *Bonus & Kondisi*', [
+            `📍 *Wilayah:* ${stats.mapInfo.emoji} ${stats.mapInfo.name}`,
             `🪙 *Koin:* +${formatGold(res.goldGain ?? goldBonus)}`,
             `✨ *EXP:* +${res.expGain ?? expGain} EXP`,
             `⚡ *Stamina:* ${res.player.stamina}/${res.player.max_stamina}`,
@@ -325,9 +335,10 @@ export default {
 
     // 4. MEMANCING / FISHING (.mancing / .fish)
     if (['mancing', 'fish', 'fishing'].includes(cmd)) {
+      if (!await ensureMapAction(m, client, stats, 'fish')) return
       const cd = checkRpgCooldown(m.sender, 'fish', COOLDOWNS.fish)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Mancing Cooldown',
           text: `Ikannya masih pada kabur! Tunggu *${cd.remainingText}* lagi ya! 😤`,
           cmd: '.mancing',
@@ -341,7 +352,7 @@ export default {
 
       const rod = tools.fishingrod
       if (rod.durability <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '💥 Fishing Rod Rusak',
           text: `Fishing Rod kamu rusak (*0/${rod.max_dur}*)! Perbaiki dulu sebelum melempar kail!`,
           cmd: '.repair fishingrod',
@@ -354,7 +365,7 @@ export default {
 
       const baitOwned = getItemCount(m.sender, 'bait')
       if (baitOwned <= 0) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🪱 Umpan Habis')
           .setBody(`B-Baka! Gimana mau mancing kalau umpannya kosong?! Beli *Umpan Pancing* dulu di toko sana! 😤💢`)
           .addReply('🪱 Beli 10 Umpan', '.buy bait 10', { icon: 'REVIEW' })
@@ -365,7 +376,7 @@ export default {
 
       const STAM_COST = 10
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Habis',
           text: `Stamina kamu habis (*${player.stamina}/${player.max_stamina}*)! Pulihkan dulu pakai *.heal*.`,
           cmd: '.heal energy_drink 1',
@@ -379,26 +390,28 @@ export default {
       setRpgCooldown(m.sender, 'fish')
       addItem(m.sender, 'bait', -1)
 
-      const { qtyMult, foxLuck, tier } = getGatherMultipliers(stats, rod)
+      const { qtyMult: baseQtyMult, foxLuck, tier } = getGatherMultipliers(stats, rod)
+      const isOcean = stats.mapInfo.id === 'samudra_badai'
+      const qtyMult = baseQtyMult * (isOcean ? 1.35 : 1.0)
       const drops = {
         ikan_kecil: Math.max(1, Math.round(randomInt(2, 4) * qtyMult)),
         ikan_nila: Math.max(1, Math.round(randomInt(1, 3) * qtyMult))
       }
 
-      if (Math.random() < 0.55 + foxLuck) {
+      if (Math.random() < (isOcean ? 0.72 : 0.55) + foxLuck) {
         drops.kepiting = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.8)))
       }
-      if (tier >= 2 && Math.random() < 0.38 + foxLuck) {
-        drops.ikan_buntal = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.6)))
+      if ((tier >= 2 || isOcean) && Math.random() < (isOcean ? 0.62 : 0.28) + foxLuck) {
+        drops.ikan_buntal = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.65)))
       }
-      if (tier >= 3 && Math.random() < 0.22 + foxLuck) {
+      if ((isOcean ? tier >= 2 : tier >= 3) && Math.random() < (isOcean ? 0.38 : 0.16) + foxLuck) {
         drops.ikan_hiu = 1
       }
-      if (tier >= 4 && Math.random() < 0.10 + foxLuck) {
+      if ((isOcean ? tier >= 3 : tier >= 4) && Math.random() < (isOcean ? 0.18 : 0.06) + foxLuck) {
         drops.paus_emas = 1
       }
-      if (Math.random() < 0.14 + (foxLuck * 0.5)) {
-        drops.rare_crate = 1
+      if (Math.random() < (isOcean ? 0.22 : 0.14) + (foxLuck * 0.5)) {
+        drops[isOcean ? 'rare_crate' : 'common_crate'] = 1
       }
 
       addItemsBatch(m.sender, drops)
@@ -406,16 +419,19 @@ export default {
       updatePlayer(m.sender, { stamina: player.stamina - STAM_COST })
       reduceActivePetHunger(stats)
 
-      const expGain = randomInt(30, 65) + (tier * 12)
-      const res = addGoldAndExp(m.sender, 0, expGain)
+      const goldOceanBonus = isOcean ? randomInt(90, 220) : 0
+      const expGain = Math.round((randomInt(30, 65) + (tier * 12)) * (isOcean ? 1.3 : 1.0))
+      const res = addGoldAndExp(m.sender, goldOceanBonus, expGain)
       const completed = advanceQuestProgress(m.sender, 'fish', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🎣 Hasil Memancing')
         .setBody(
-          `Wih, dapet tangkapan lumayan nih! Jangan lupa sisain buat makan ya! 😤🐟\n\n` +
+          `Wih, dapet tangkapan lumayan di *${stats.mapInfo.emoji} ${stats.mapInfo.name}*! Jangan lupa sisain buat makan ya! 😤🐟\n\n` +
           `🐟 *Tangkapan Ikan*\n${formatDropList(drops)}\n\n` +
           formatSection('📊 *Status & Alat*', [
+            `📍 *Wilayah:* ${stats.mapInfo.emoji} ${stats.mapInfo.name}`,
+            goldOceanBonus > 0 ? `🪙 *Bonus Laut:* +${formatGold(res.goldGain ?? goldOceanBonus)}` : null,
             `✨ *EXP:* +${res.expGain ?? expGain} EXP`,
             `🪱 *Sisa Umpan:* ${baitOwned - 1}x`,
             `⚡ *Stamina:* ${res.player.stamina}/${res.player.max_stamina}`,
@@ -435,9 +451,10 @@ export default {
 
     // 5. BERBURU DI HUTAN (.berburu / .hunt)
     if (['berburu', 'hunt', 'hunting'].includes(cmd)) {
+      if (!await ensureMapAction(m, client, stats, 'hunt')) return
       const cd = checkRpgCooldown(m.sender, 'hunt', COOLDOWNS.hunt)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Berburu Cooldown',
           text: `Hewan buruan lagi sembunyi! Tunggu *${cd.remainingText}* lagi ya! 😤`,
           cmd: '.berburu',
@@ -451,7 +468,7 @@ export default {
 
       const weapon = tools.weapon
       if (weapon.durability <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '💥 Senjata Rusak',
           text: `Senjata kamu rusak (*0/${weapon.max_dur}*)! Perbaiki dulu sebelum masuk hutan!`,
           cmd: '.repair weapon',
@@ -463,7 +480,7 @@ export default {
       }
 
       if (player.hp <= 20) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '❤️ Darah Terlalu Rendah',
           text: `Darahmu tinggal *${player.hp} HP*! Jangan nekat masuk hutan, heal dulu sana! 😤`,
           cmd: '.heal',
@@ -476,7 +493,7 @@ export default {
 
       const STAM_COST = 14
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Habis',
           text: `Stamina kamu habis (*${player.stamina}/${player.max_stamina}*)! Pulihkan dulu pakai *.heal*.`,
           cmd: '.heal energy_drink 1',
@@ -488,24 +505,36 @@ export default {
       }
 
       setRpgCooldown(m.sender, 'hunt')
-      const { qtyMult, foxLuck, tier } = getGatherMultipliers(stats, weapon)
+      const { qtyMult: baseQtyMult, foxLuck, tier } = getGatherMultipliers(stats, weapon)
+      const mapId = stats.mapInfo.id
+      const isDragonPeak = mapId === 'puncak_naga'
+      const isOcean = mapId === 'samudra_badai'
+      const qtyMult = baseQtyMult * (isDragonPeak ? 1.35 : isOcean ? 1.2 : 1.0)
 
       const drops = {
         daging: Math.max(1, Math.round(randomInt(2, 4) * qtyMult)),
         kulit: Math.max(1, Math.round(randomInt(1, 3) * qtyMult))
       }
 
-      if (Math.random() < 0.55 + foxLuck) {
+      if (Math.random() < (isDragonPeak ? 0.72 : 0.55) + foxLuck) {
         drops.taring = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.7)))
       }
-      if (tier >= 2 && Math.random() < 0.30 + foxLuck) {
-        drops.cakar_harimau = 1
+      if ((tier >= 2 || isDragonPeak) && Math.random() < (isDragonPeak ? 0.48 : 0.30) + foxLuck) {
+        drops.cakar_harimau = isDragonPeak ? randomInt(1, 2) : 1
       }
-      if (tier >= 4 && Math.random() < 0.15 + foxLuck) {
+      if ((isDragonPeak ? tier >= 2 : tier >= 4) && Math.random() < (isDragonPeak ? 0.35 : 0.15) + foxLuck) {
         drops.sisik_naga = 1
       }
+      if (mapId === 'hutan_kabut' && Math.random() < 0.30 + foxLuck) {
+        drops.red_herb = randomInt(1, 2)
+      }
+      if (isOcean) {
+        if (Math.random() < 0.58 + foxLuck) drops.kepiting = randomInt(1, 3)
+        if (Math.random() < 0.20 + foxLuck) drops.ikan_hiu = 1
+        if (Math.random() < 0.14 + (foxLuck * 0.5)) drops.rare_crate = 1
+      }
 
-      const beastScratch = randomInt(5, 14)
+      const beastScratch = randomInt(isDragonPeak ? 10 : 5, isDragonPeak ? 22 : 14)
       const newHp = Math.max(1, player.hp - beastScratch)
 
       addItemsBatch(m.sender, drops)
@@ -513,17 +542,19 @@ export default {
       updatePlayer(m.sender, { hp: newHp, stamina: player.stamina - STAM_COST })
       reduceActivePetHunger(stats)
 
-      const goldBonus = randomInt(55, 130) * tier
-      const expGain = randomInt(45, 85) + (tier * 18)
+      const mapHuntMult = isDragonPeak ? 1.45 : isOcean ? 1.25 : 1.0
+      const goldBonus = Math.round(randomInt(55, 130) * tier * mapHuntMult)
+      const expGain = Math.round((randomInt(45, 85) + (tier * 18)) * mapHuntMult)
       const res = addGoldAndExp(m.sender, goldBonus, expGain)
       const completed = advanceQuestProgress(m.sender, 'hunt', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🏹 Hasil Berburu')
         .setBody(
-          `Kamu berhasil menaklukkan buruan di hutan! Hati-hati luka cakarannya ya! 😤🏹\n\n` +
+          `Kamu berhasil menaklukkan buruan di *${stats.mapInfo.emoji} ${stats.mapInfo.name}*! Hati-hati luka cakarannya ya! 😤🏹\n\n` +
           `🍖 *Hasil Buruan*\n${formatDropList(drops)}\n\n` +
           formatSection('📊 *Bonus & Kondisi*', [
+            `📍 *Wilayah:* ${stats.mapInfo.emoji} ${stats.mapInfo.name}`,
             `🪙 *Bounty:* +${formatGold(res.goldGain ?? goldBonus)}`,
             `✨ *EXP:* +${res.expGain ?? expGain} EXP`,
             `❤️ *HP:* ${res.player.hp}/${totalMaxHp} (-${beastScratch})`,
@@ -544,9 +575,10 @@ export default {
 
     // 6. MENEBANG POHON (.nebang / .chop)
     if (['nebang', 'chop'].includes(cmd)) {
+      if (!await ensureMapAction(m, client, stats, 'chop')) return
       const cd = checkRpgCooldown(m.sender, 'chop', COOLDOWNS.chop)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Nebang Cooldown',
           text: `Pohonnya belum tumbuh lagi! Tunggu *${cd.remainingText}* lagi ya! 😤`,
           cmd: '.nebang',
@@ -560,7 +592,7 @@ export default {
 
       const axe = tools.axe
       if (axe.durability <= 0) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '💥 Axe Rusak',
           text: `Axe kamu rusak (*0/${axe.max_dur}*)! Perbaiki dulu sebelum nebang lagi!`,
           cmd: '.repair axe',
@@ -573,7 +605,7 @@ export default {
 
       const STAM_COST = 10
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Habis',
           text: `Stamina kamu habis (*${player.stamina}/${player.max_stamina}*)! Pulihkan dulu pakai *.heal*.`,
           cmd: '.heal energy_drink 1',
@@ -585,17 +617,21 @@ export default {
       }
 
       setRpgCooldown(m.sender, 'chop')
-      const { qtyMult, foxLuck, tier } = getGatherMultipliers(stats, axe)
+      const { qtyMult: baseQtyMult, foxLuck, tier } = getGatherMultipliers(stats, axe)
+      const qtyMult = baseQtyMult * 1.2
 
       const drops = {
         wood: Math.max(2, Math.round(randomInt(3, 6) * qtyMult))
       }
 
-      if (Math.random() < 0.55 + foxLuck) {
-        drops.oak_wood = Math.max(1, Math.round(randomInt(1, 3) * (qtyMult * 0.75)))
+      if (Math.random() < 0.62 + foxLuck) {
+        drops.oak_wood = Math.max(1, Math.round(randomInt(1, 3) * (qtyMult * 0.8)))
       }
-      if (tier >= 3 && Math.random() < 0.25 + foxLuck) {
-        drops.magic_wood = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.5)))
+      if (tier >= 3 && Math.random() < 0.30 + foxLuck) {
+        drops.magic_wood = Math.max(1, Math.round(randomInt(1, 2) * (qtyMult * 0.55)))
+      }
+      if (Math.random() < 0.22 + (foxLuck * 0.5)) {
+        drops.herb_seed = 1
       }
 
       addItemsBatch(m.sender, drops)
@@ -607,12 +643,13 @@ export default {
       const res = addGoldAndExp(m.sender, 0, expGain)
       const completed = advanceQuestProgress(m.sender, 'chop', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🪓 Hasil Menebang')
         .setBody(
-          `Hmph, lumayan buat stok kayu upgrade alat atau rakit peti harta! 😤🪵\n\n` +
+          `Hmph, lumayan buat stok kayu upgrade alat dari *${stats.mapInfo.emoji} ${stats.mapInfo.name}*! 😤🪵\n\n` +
           `🪵 *Kayu Diperoleh*\n${formatDropList(drops)}\n\n` +
           formatSection('📊 *Status & Alat*', [
+            `📍 *Wilayah:* ${stats.mapInfo.emoji} ${stats.mapInfo.name}`,
             `✨ *EXP:* +${res.expGain ?? expGain} EXP`,
             `⚡ *Stamina:* ${res.player.stamina}/${res.player.max_stamina}`,
             `🔧 *Axe ${TOOL_TIERS[tier].name}:* ${updatedTool.durability}/${updatedTool.max_dur}`

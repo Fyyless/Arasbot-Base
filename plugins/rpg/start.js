@@ -12,14 +12,14 @@ export default {
   category: 'rpg',
   description: 'Menu utama RPG Hybrid, pendaftaran Adventurer, & pemilihan Class',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const sub = (args[0] || '').toLowerCase()
     const isDirectRegister = ['daftar', 'register', 'pilihclass'].includes(m.command)
     const isChangeClass = m.command === 'ganticlass' || sub === 'ganticlass'
 
     // 0. FITUR KHUSUS OWNER (.rpg givegold / giveitem / addexp)
     if (m.isOwner && ['givegold', 'giveitem', 'addexp'].includes(sub)) {
-      const resolvedTarget = await resolveRpgTarget(m, sock, { fallbackSelf: true, args: args.slice(1) })
+      const resolvedTarget = await resolveRpgTarget(m, client, { fallbackSelf: true, args: args.slice(1) })
       const targetPlayer = getPlayer(resolvedTarget)
       if (!targetPlayer) {
         return m.reply('Hmph! Targetnya belum terdaftar di Guild Adventurer tahu! 😤')
@@ -80,7 +80,7 @@ export default {
       const CHANGE_COST = 2500
 
       if (!targetRole || !CLASSES[targetRole]) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🔄 Ganti Class Adventurer')
           .setBody(
             `Mau pindah haluan ya? Hmph, oke deh! Tapi ada biayanya ya, jangan harap gratis! 😤\n\n` +
@@ -181,7 +181,7 @@ export default {
             `🪱 *Lainnya:* 15x Umpan Pancing & 1x Common Crate`
           ])
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🎉 Pendaftaran Guild Berhasil')
           .setBody(caption)
           .addReply('⛏️ Mulai Nambang', '.nambang', { icon: 'REVIEW' })
@@ -200,7 +200,7 @@ export default {
 
       // Tampilkan Carousel 4 Class
       try {
-        const carousel = new Carousel(sock)
+        const carousel = new Carousel(client)
           .setBody(
             `🏰 *Pilih Class Adventurer Kamu!*\n\n` +
             `Geser kartu di bawah buat lihat atribut, skill, dan bonus pasif masing-masing Class sebelum mendaftar~ 😤✨`
@@ -210,7 +210,7 @@ export default {
         const cards = []
         for (const cls of Object.values(CLASSES)) {
           const bannerMedia = await renderClassBanner(cls).catch(() => cls.banner)
-          const card = await new Button(sock)
+          const card = await new Button(client)
             .setTitle(`${cls.emoji} ${cls.name} — ${cls.title}`)
             .setBody(
               `${cls.desc}\n\n` +
@@ -235,7 +235,7 @@ export default {
         carousel.addCard(cards)
         return carousel.send(m.chat, { quoted: m.raw })
       } catch {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🏰 Pilih Class Adventurer')
           .setBody(
             `Pilih salah satu Class di bawah ini untuk memulai petualanganmu!\n\n` +
@@ -273,7 +273,10 @@ export default {
         `*.rebirth* — Evolusi Class Tier 2`
       ]) +
       `\n\n` +
-      formatSection('⛏️ *Grinding & Kebun*', [
+      formatSection('⛏️ *Peta, Grinding & Eksplorasi*', [
+        `*.map* / *.pindah* — Peta Nusantara & pindah wilayah`,
+        `*.ekspedisi* / *.gali* — Jelajah & gali harta karun 3x3`,
+        `*.npc* / *.penjaga* — Merchant lokal & Boss Penjaga Map`,
         `*.nambang* / *.mancing* — Tambang & pancing`,
         `*.berburu* / *.nebang* — Buru hewan & kayu`,
         `*.kebun* / *.tanam* / *.panen* — Kebun herbal`,
@@ -298,11 +301,13 @@ export default {
       `\n\n` +
       formatSection('🎰 *Kasino & Mini-Game*', [
         `*.casino* / *.slot* — Slot 3x3 (CD 15 detik)`,
+        `*.mines* — Mines 4x4 buka berlian & Cashout`,
         `*.cf* / *.dadu* — Coinflip & Dadu (Solo/PvP)`,
+        `*.suit* — Suit Batu-Gunting-Kertas (Solo/PvP DM)`,
         `*.bj* — Blackjack 21 lawan Dealer`
       ])
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('🏰 Adventurer Guild')
       .setBody(bodyText)
 
@@ -317,7 +322,12 @@ export default {
       .makeRow('', '🌟 Rebirth Class', 'Evolusi Tier 2 & bonus stat (.rebirth)', '.rebirth')
       .makeRow('', '🎒 Isi Tas', 'Material, obat, bibit & crate (.inv)', '.inv')
       .makeRow('', '🔧 Peralatan', 'Cek tier & durability alat (.alat)', '.alat')
-      .makeSection('⛏️ Grinding & Kebun', 'Bahan')
+      .makeSection('⛏️ Peta, Eksplorasi & Grinding', 'Bahan')
+      .makeRow('', '🗺️ Peta Dunia', 'Atlas Nusantara & pindah map instan (.map)', '.map')
+      .makeRow('', '🧭 Ekspedisi Map', 'Jelajah area untuk loot eksklusif (.ekspedisi)', '.ekspedisi')
+      .makeRow('', '⛏️ Gali Harta 3x3', 'Gali harta karun ala Mines di tiap map (.gali)', '.gali')
+      .makeRow('', '🏪 NPC Wilayah', 'Pedagang & barter eksklusif map ini (.npc)', '.npc')
+      .makeRow('', '👹 Penjaga Map', 'Lawan Boss wilayah & buka akses map (.penjaga)', '.penjaga')
       .makeRow('', '⛏️ Menambang', 'Tambang batu, besi, berlian, mythril (.nambang)', '.nambang')
       .makeRow('', '🎣 Memancing', 'Pancing ikan hingga paus emas (.mancing)', '.mancing')
       .makeRow('', '🏹 Berburu', 'Buru hewan liar & sisik naga (.berburu)', '.berburu')
@@ -334,21 +344,25 @@ export default {
       .makeRow('', '🏰 Masuk Dungeon', 'Pertarungan turn-based 5 lantai (.dungeon)', '.dungeon')
       .makeRow('', '🐲 World Boss Raid', 'Keroyokan lawan Boss di grup (.raid)', '.raid')
       .makeRow('', '🏆 Leaderboard', 'Peringkat Adventurer terkuat (.toprpg)', '.toprpg')
-      .makeRow('', '🎰 Kasino & Slot', 'Slot 3x3 (15s CD), Coinflip, Dadu, BJ (.casino)', '.casino')
+      .makeRow('', '🎰 Kasino, Mines & Suit', 'Slot, Mines 4x4, Coinflip, Dadu, Suit, BJ (.casino)', '.casino')
 
     if (!stats) {
       btn.addReply('✨ Daftar Sekarang', '.daftar', { icon: 'REVIEW' })
     } else {
+      btn.addReply('🗺️ Peta Dunia', '.map', { icon: 'REVIEW' })
+      btn.addReply('🧭 Ekspedisi', '.ekspedisi', { icon: 'REVIEW' })
       btn.addReply('📜 Misi Harian', '.quest', { icon: 'REVIEW' })
-      btn.addReply('🌾 Kebun', '.kebun', { icon: 'REVIEW' })
       btn.addReply('🎰 Kasino', '.casino', { icon: 'REVIEW' })
-      btn.addReply('⚔️ Dungeon', '.dungeon', { icon: 'REVIEW' })
     }
     applyCommandFooter(btn)
 
+    if (!stats) {
+      btn.setContextInfo({ mentionedJid: [m.sender] })
+    }
+
     return btn.send(m.chat, {
       quoted: m.raw,
-      ...(!stats ? { contextInfo: { mentionedJid: [m.sender] } } : {})
+      ...(!stats ? { mentions: [m.sender], contextInfo: { mentionedJid: [m.sender] } } : {})
     })
   }
 }

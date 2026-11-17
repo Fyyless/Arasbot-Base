@@ -401,8 +401,8 @@ async function fetchWithFallback(url, attempt = 1, customReferer = '') {
   }
 }
 
-async function sendAsFile(sock, m, buffer, fileName, mimetype, caption) {
-  return sock.message.send(m.chat, {
+async function sendAsFile(client, m, buffer, fileName, mimetype, caption) {
+  return client.message.send(m.chat, {
     type: 'document',
     media: buffer,
     mimetype,
@@ -432,7 +432,7 @@ contoh penggunaan:
   typing: true,
   wait: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const fullText = args.join(' ').trim()
     let customReferer = ''
 
@@ -523,7 +523,7 @@ contoh penggunaan:
 
       // 1. Gambar
       if (/^image\/(?!webp$)/.test(mime)) {
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'image',
           media: buffer,
           mimetype: mime,
@@ -533,7 +533,7 @@ contoh penggunaan:
 
       // 2. Stiker WebP
       if (mime === 'image/webp') {
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'sticker',
           media: buffer
         }, { quote: m.raw })
@@ -541,7 +541,7 @@ contoh penggunaan:
 
       // 3. Video
       if (/^video\/(?!mp2t$)/.test(mime)) {
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'video',
           media: buffer,
           mimetype: mime,
@@ -551,7 +551,7 @@ contoh penggunaan:
 
       // 4. Audio
       if (/^audio/.test(mime)) {
-        return sock.message.send(m.chat, {
+        return client.message.send(m.chat, {
           type: 'audio',
           media: buffer,
           mimetype: mime,
@@ -574,7 +574,7 @@ contoh penggunaan:
         const codeLang = isM3u8 ? '' : (/json/i.test(mime) ? 'json' : '')
         const fullMessage = `${caption}\n\`\`\`${codeLang}\n${textContent}\n\`\`\``
         if (fullMessage.length > 3500) {
-          return sendAsFile(sock, m, buffer, `result.${ext || (isM3u8 ? 'm3u8' : 'txt')}`, mime, caption)
+          return sendAsFile(client, m, buffer, `result.${ext || (isM3u8 ? 'm3u8' : 'txt')}`, mime, caption)
         }
         return m.reply(fullMessage)
       }
@@ -582,7 +582,7 @@ contoh penggunaan:
       // 6. Dokumen / File Lainnya (PDF, ZIP, APK, dll)
       const pathname = new URL(finalUrl).pathname
       const rawFilename = pathname.split('/').pop()?.split('?')[0] || `file_${Date.now()}.${ext}`
-      return sendAsFile(sock, m, buffer, rawFilename, mime, caption)
+      return sendAsFile(client, m, buffer, rawFilename, mime, caption)
 
     } catch (err) {
       console.error('[get.js] Error fetch:', err)

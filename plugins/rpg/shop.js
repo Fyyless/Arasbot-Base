@@ -45,9 +45,9 @@ export default {
   category: 'rpg',
   description: 'Toko Guild Adventurer, Beli/Jual Barang, & Gacha Buka Crate Harta',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
-    const stats = await ensurePlayer(m, sock)
+    const stats = await ensurePlayer(m, client)
     if (!stats) return
 
     const { player } = stats
@@ -63,7 +63,7 @@ export default {
         const cMythic = getItemCount(m.sender, 'mythic_crate')
         const cLegend = getItemCount(m.sender, 'legendary_crate')
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('📦 Gacha Peti Harta')
           .setBody(
             `Pilih peti harta yang mau kamu buka! Semoga aja nggak zonk ya, baka~ 😤✨\n\n` +
@@ -123,7 +123,7 @@ export default {
       const res = addGoldAndExp(m.sender, totalGold, totalExp)
       const remainingCrate = owned - openCount
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle(`🎉 Hasil Buka ${crateMeta.name}`)
         .setBody(
           `Hmph, lumayan hoki juga kamu buka *${openCount}x ${crateMeta.emoji} ${crateMeta.name}*! Jangan sombong dulu ya! 😤✨\n\n` +
@@ -234,7 +234,7 @@ export default {
         addItemsBatch(m.sender, deductMap)
         const updated = updatePlayer(m.sender, { gold: player.gold + totalEarned })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('💰 Penjualan Berhasil')
           .setBody(
             `Nih hasil jual barangmu ke pedagang Guild! Cepat simpan ke Bank biar nggak dirampok! 😤🪙\n\n` +
@@ -310,7 +310,7 @@ export default {
       formatSection('⛏️ *Material Blacksmith*', materialsRows) +
       `\n\n💡 _Gunakan \`.buy [id] [jumlah]\` atau pilih lewat menu cepat di bawah!_`
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('🛒 Toko Adventurer Guild')
       .setBody(shopBody)
 

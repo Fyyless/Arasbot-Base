@@ -8,7 +8,7 @@ export default {
   help: '<judul_lagu/url_spotify>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const input = args.join(' ').trim()
 
     if (!input) {
@@ -45,7 +45,7 @@ export default {
         try {
           const thumbRes = await fetch(thumbnail, { signal: AbortSignal.timeout(15000) })
           const thumbBuffer = Buffer.from(await thumbRes.arrayBuffer())
-          await sock.message.send(m.chat, {
+          await client.message.send(m.chat, {
             type: 'image',
             media: thumbBuffer,
             caption
@@ -61,7 +61,7 @@ export default {
       const audioRes = await fetch(download_audio, { signal: AbortSignal.timeout(60000) })
       const audioBuffer = Buffer.from(await audioRes.arrayBuffer())
 
-      return sock.message.send(m.chat, {
+      return client.message.send(m.chat, {
         type: 'audio',
         media: audioBuffer,
         mimetype: 'audio/mp4',

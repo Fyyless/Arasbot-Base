@@ -26,9 +26,9 @@ export default {
   category: 'rpg',
   description: 'Bank ATM Guild, Nabung, Tarik, Transfer Gold, & Rampok Dompet Member',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
 
     const { player, bankCap } = stats
@@ -122,7 +122,7 @@ export default {
 
     // 3. TRANSFER GOLD ANTAR MEMBER (.tf / .transfer @tag [jumlah])
     if (['tf', 'transfer', 'give'].includes(cmd)) {
-      const resolvedTarget = await resolveRpgTarget(m, sock, { args })
+      const resolvedTarget = await resolveRpgTarget(m, client, { args })
       if (!resolvedTarget) {
         return m.reply('Tag atau reply pesan member tujuan dong! Contoh: *.tf @member 1000* 😤')
       }
@@ -171,7 +171,7 @@ export default {
         return m.reply('Dasar nggak jelas! Aksi merampok cuma bisa dilakukan di dalam Grup, baka! 😤💢')
       }
 
-      const resolvedTarget = await resolveRpgTarget(m, sock, { args })
+      const resolvedTarget = await resolveRpgTarget(m, client, { args })
       if (!resolvedTarget) {
         return m.reply('Tag atau reply pesan target yang mau kamu rampok! Contoh: *.rampok @member* 🥷')
       }
@@ -187,7 +187,7 @@ export default {
 
       const cd = checkRpgCooldown(m.sender, 'rob', ROB_COOLDOWN)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Rampok Cooldown',
           text: `🚓 Penjaga Guild lagi patroli! Sembunyi dulu *${cd.remainingText}* lagi ya!`,
           cmd: `.rampok @${targetJid.split('@')[0]}`,
@@ -200,7 +200,7 @@ export default {
 
       const STAM_COST = 15
       if (player.stamina < STAM_COST) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⚡ Stamina Kurang',
           text: `Stamina kamu kurang (*${player.stamina}/${player.max_stamina}*) buat merampok! Pulihkan dulu pakai *.heal*.`,
           cmd: '.heal energy_drink 1',
@@ -248,7 +248,7 @@ export default {
         updatePlayer(m.sender, { gold: player.gold + stolenGold })
         updatePlayer(targetJid, { gold: Math.max(0, targetPlayer.gold - stolenGold) })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🥷 Perampokan Berhasil')
           .setBody(
             `Srett! @${m.sender.split('@')[0]} berhasil menyergap dan menguras dompet @${targetJid.split('@')[0]}! 😈💸\n\n` +
@@ -261,8 +261,10 @@ export default {
           .addReply('🏦 Simpan ke Bank', '.nabung all', { icon: 'REVIEW' })
         applyCommandFooter(btn)
 
+        btn.setContextInfo({ mentionedJid: [m.sender, targetJid] })
         return btn.send(m.chat, {
           quoted: m.raw,
+          mentions: [m.sender, targetJid],
           contextInfo: { mentionedJid: [m.sender, targetJid] }
         })
       }
@@ -309,7 +311,7 @@ export default {
         `\`.rampok @tag\` — Curi dompet member`
       ])
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('🏦 Bank & ATM Guild')
       .setBody(body)
       .addReply('📥 Nabung Semua', '.nabung all', { icon: 'REVIEW' })

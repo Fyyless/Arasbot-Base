@@ -27,12 +27,12 @@ class LRU extends Map {
 const groupCache = new LRU(50)
 const inFlight = new Map()
 
-export async function getGroupMetadata(jid, sock, { force = false } = {}) {
+export async function getGroupMetadata(jid, client, { force = false } = {}) {
   if (!jid || !jid.endsWith('@g.us')) return null
   if (!force && groupCache.has(jid)) return groupCache.get(jid)
   if (inFlight.has(jid)) return inFlight.get(jid)
 
-  const fetchPromise = sock.group.queryGroupMetadata(jid)
+  const fetchPromise = client.group.queryGroupMetadata(jid)
     .then((metadata) => {
       groupCache.set(jid, metadata)
       console.log(chalk.blue(
@@ -82,9 +82,9 @@ export const isAdminInGroup = (jid, participantJid) => {
 
 export const isSuperAdminInGroup = (jid, participantJid) => !!findParticipant(jid, participantJid)?.isSuperAdmin
 
-export async function confirmParticipantAction(jid, sock, targets, action) {
+export async function confirmParticipantAction(jid, client, targets, action) {
   await new Promise((resolve) => setTimeout(resolve, 200))
-  const metadata = await getGroupMetadata(jid, sock, { force: true })
+  const metadata = await getGroupMetadata(jid, client, { force: true })
   if (!metadata?.participants) return false
 
   return targets.every((target) => {

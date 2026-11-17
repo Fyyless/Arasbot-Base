@@ -1,31 +1,31 @@
 // index.js
 
 import chalk from 'chalk'
-import { createSocket } from './src/createSocket.js'
+import { createClient } from './src/createClient.js'
 import { connectionHandler } from './src/connectionHandler.js'
 import { messageHandler } from './src/messageHandler.js'
 import { groupEventHandler } from './src/groupEventHandler.js'
 import { initMemoryManager } from './lib/memoryManager.js'
 import { startPrayerScheduler } from './lib/scheduled.js'
 
-let sock
+let client
 
 try {
   initMemoryManager()
-  sock = createSocket()
+  client = createClient()
 
-  connectionHandler(sock)
-  groupEventHandler(sock)
-  startPrayerScheduler(sock)
+  connectionHandler(client)
+  groupEventHandler(client)
+  startPrayerScheduler(client)
 
-  messageHandler(sock).catch((err) => {
+  messageHandler(client).catch((err) => {
     console.error(
       chalk.red('[MESSAGE] Handler error:'),
       err?.stack || err?.message || err
     )
   })
 
-  await sock.connect()
+  await client.connect()
 } catch (err) {
   console.error(
     chalk.red('[WA] Gagal connect awal:'),
@@ -43,8 +43,8 @@ async function shutdown(signal) {
   console.log(chalk.yellow(`\n[WA] Menerima ${signal}, menutup koneksi...`))
 
   try {
-    if (sock) {
-      await sock.disconnect()
+    if (client) {
+      await client.disconnect()
     }
   } catch (err) {
     console.error(

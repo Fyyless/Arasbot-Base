@@ -16,7 +16,7 @@ contoh penggunaan:
   help: '<code>',
   onlyOwner: true,
 
-  async execute(m, { sock }) {
+  async execute(m, { client }) {
     let code = m.text.slice(m.prefix.length + m.command.length).trim()
     if (!code && m.quoted?.text) {
       code = m.quoted.text
@@ -24,7 +24,7 @@ contoh penggunaan:
     if (!code) return m.reply('*Masukkan kode setelah prefix eval atau reply kode!*')
 
     try {
-      const output = await runUserCode(code, m, sock)
+      const output = await runUserCode(code, m, client)
       return m.reply(output)
     } catch (err) {
       return m.reply(`❌ Kode gagal dijalankan: ${err?.message || err}`)

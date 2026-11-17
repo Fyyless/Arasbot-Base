@@ -10,7 +10,7 @@ export default {
   category: 'tools',
   description: 'Contoh & pengujian lengkap MessageBuilder V4.7 (Button, Carousel, Live Tour AIRich)',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const type = (args[0] || 'button').toLowerCase()
 
     // ─────────────────────────────────────────────────────────────
@@ -18,7 +18,7 @@ export default {
     // Menampilkan kemampuan live edit dinamis pesan Meta AI Rich
     // ─────────────────────────────────────────────────────────────
     if (type === 'tour' || type === 'full') {
-      const rich = new AIRich(sock)
+      const rich = new AIRich(client)
         .setTitle('MessageBuilderV4.7')
         .addText('Hey! Welcome to [MessageBuilderV4.7](https://gist.github.com/ValdazGT) 👋', { id: 'intro' })
         .setFooter('Built with MessageBuilderV4.7')
@@ -103,7 +103,7 @@ greet('Nixel')`,
       await rich.sendEdit()
       await delay(1800)
 
-      const items = new AIRich(sock)
+      const items = new AIRich(client)
         .addProduct({
           title: 'NIXCODE',
           brand: 'Nixel',
@@ -239,11 +239,11 @@ greet('Nixel')`,
     // 2. CAROUSEL CARDS
     // ─────────────────────────────────────────────────────────────
     if (type === 'carousel') {
-      const carousel = new Carousel(sock)
+      const carousel = new Carousel(client)
       carousel.setBody('Ini adalah contoh pesan Carousel interaktif')
       carousel.setFooter('Arasbot Carousel')
 
-      const card1 = await new Button(sock)
+      const card1 = await new Button(client)
         .setTitle('Produk 1')
         .setBody('Detail item pertama yang menarik')
         .setFooter('Rp 50.000')
@@ -258,7 +258,7 @@ greet('Nixel')`,
         })
         .toCard()
 
-      const card2 = await new Button(sock)
+      const card2 = await new Button(client)
         .setTitle('Produk 2')
         .setBody('Detail item kedua yang tidak kalah seru')
         .setFooter('Rp 75.000')
@@ -281,15 +281,15 @@ greet('Nixel')`,
     // 3. AI RICH RINGKAS
     // ─────────────────────────────────────────────────────────────
     if (type === 'ai') {
-      const ai = new AIRich(sock)
+      const ai = new AIRich(client)
       ai.setTitle('Meta AI Coding Assistant')
       ai.addText('Halo! Berikut adalah contoh syntax highlighting kode JavaScript:')
       ai.addCode(
         'javascript',
 `// Function Menghitung Latency
-async function ping(sock, chat) {
+async function ping(client, chat) {
   const start = Date.now();
-  await sock.message.send(chat, 'Pong!');
+  await client.message.send(chat, 'Pong!');
   return Date.now() - start;
 }`
       )
@@ -300,7 +300,7 @@ async function ping(sock, chat) {
     // ─────────────────────────────────────────────────────────────
     // 4. DEFAULT: NATIVE FLOW BUTTONS
     // ─────────────────────────────────────────────────────────────
-    const btn = new Button(sock)
+    const btn = new Button(client)
     btn.setTitle('🚀 MessageBuilder V4.7 Demo')
     btn.setBody('Pilih mode pengujian MessageBuilder di bawah ini:\n\n1. ▶️ *Tour Lengkap*: Live tour fitur dinamis dari Example Code\n2. 🎠 *Carousel*: Kartu geser gambar interaktif\n3. 🤖 *AI Rich*: Kode block & prompt suggestions\n4. 🏓 *Ping*: Cek latency bot')
     btn.setFooter('Arasbot x Zapo-JS')

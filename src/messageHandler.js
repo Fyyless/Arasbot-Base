@@ -34,7 +34,7 @@ function extractArgs(m) {
   return stripped ? stripped.split(/\s+/) : []
 }
 
-async function processCommand(m, sock) {
+async function processCommand(m, client) {
   if (!m.command) return
 
   const plugin = global.plugins?.get(m.command)
@@ -57,7 +57,7 @@ async function processCommand(m, sock) {
       try {
         const { Button } = await import('../lib/messageBuilder.js')
         const fullCmd = `${m.prefix || '.'}${m.command}${args.length ? ' ' + args.join(' ') : ''}`
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('⏳ Tunggu Sebentar')
           .setBody(`${cooldownMsg}\n\n⌨️ *Perintah Manual:* \`${fullCmd}\``)
           .setFooter(`Ketik: ${fullCmd}`)
@@ -76,7 +76,7 @@ async function processCommand(m, sock) {
 
   if (m.isGroup) {
     if (!getCachedGroupMetadata(m.chat)) {
-      await getGroupMetadata(m.chat, sock).catch(() => null)
+      await getGroupMetadata(m.chat, client).catch(() => null)
     }
 
     // Fitur OnlyAdmin grup: hanya admin grup & owner yang bisa eksekusi command bot
@@ -99,34 +99,34 @@ async function processCommand(m, sock) {
     await m.reply(config.pesan.wait)
   }
 
-  const context = { sock, args, plugins: global.plugins }
+  const context = { client, args, plugins: global.plugins }
 
   let typingInterval = null
   if (plugin.typing) {
-    await sock.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
+    await client.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
     typingInterval = setInterval(() => {
-      sock.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
+      client.presence.sendChatstate(m.chat, { state: 'composing' }).catch(() => {})
     }, 8000)
   }
 
   try {
     await plugin.execute(m, context)
   } catch (err) {
-    await reportError(sock, m, err, m.command)
+    await reportError(client, m, err, m.command)
   } finally {
     if (typingInterval) {
       clearInterval(typingInterval)
-      await sock.presence.sendChatstate(m.chat, { state: 'paused' }).catch(() => {})
+      await client.presence.sendChatstate(m.chat, { state: 'paused' }).catch(() => {})
     }
   }
 }
 
-export async function messageHandler(sock) {
+export async function messageHandler(client) {
   const { temp: loadedPlugins } = await loadPlugins(PLUGINS_DIR)
   global.plugins = loadedPlugins
   watchPlugins(PLUGINS_DIR)
 
-  sock.on('message', async (event) => {
+  client.on('message', async (event) => {
     // 1. Filter Pesan Usang / Basi (Maksimal 1 Jam / 3600 Detik)
     // Mencegah bot membalas tumpukan pesan lama dari offline queue saat baru dinyalakan setelah offline berhari-hari.
     const MAX_MESSAGE_AGE = 3600 // 1 Jam
@@ -154,15 +154,15 @@ export async function messageHandler(sock) {
       saveOrUpdateContact({ lidJid, pnJid, pushName: event.pushName })
     }
 
-    const m = serializeMessage(event, sock)
+    const m = serializeMessage(event, client)
     if (!m) return
 
     logPesanMasuk(m)
 
     if (m.isGroup) {
-      getGroupMetadata(m.chat, sock).catch(() => {})
+      getGroupMetadata(m.chat, client).catch(() => {})
 
-      const isViolated = await handleGroupMessage(m, sock).catch((err) => {
+      const isViolated = await handleGroupMessage(m, client).catch((err) => {
         console.error(chalk.red('[GROUP HANDLER] Error:'), err?.message || err)
         return false
       })
@@ -170,7 +170,7 @@ export async function messageHandler(sock) {
     }
 
     if (m.command && claimCommand(m.id)) {
-      await processCommand(m, sock)
+      await processCommand(m, client)
     }
   })
 }

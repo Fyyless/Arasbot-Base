@@ -19,7 +19,7 @@ contoh penggunaan:
   onlyBotAdmin: true,
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const action = args[0]?.trim().toLowerCase()
 
     if (!action || !['open', 'close', 'buka', 'tutup'].includes(action)) {
@@ -34,13 +34,7 @@ contoh penggunaan:
     const isClose = action === 'close' || action === 'tutup'
 
     try {
-      if (sock.group?.setSetting) {
-        await sock.group.setSetting(m.chat, 'announcement', isClose)
-      } else if (sock.groupSettingUpdate) {
-        await sock.groupSettingUpdate(m.chat, isClose ? 'announcement' : 'not_announcement')
-      } else {
-        throw new Error('Fitur group setting tidak didukung oleh socket.')
-      }
+      await client.group.setSetting(m.chat, 'announcement', isClose)
 
       if (isClose) {
         return m.reply(

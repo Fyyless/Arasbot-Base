@@ -14,7 +14,8 @@ import {
   ensurePlayer,
   calculatePlayerHit,
   formatSection,
-  resolveRpgTarget
+  resolveRpgTarget,
+  sendPrivateButton
 } from '../../lib/rpg/combat.js'
 
 export default {
@@ -23,7 +24,7 @@ export default {
   category: 'rpg',
   description: 'Arena Duel PvP Taruhan Antar Member & Papan Peringkat (Leaderboard) RPG',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
     const sub = (args[0] || '').toLowerCase()
 
@@ -50,7 +51,7 @@ export default {
         return `${medal} *${r.name}* (@${r.jid.split('@')[0]}) — ${cls.emoji}${r.rebirth > 0 ? ` R${r.rebirth}` : ''} Lv.${r.level} • ${formatGold(r.wealth)} • 🏆 ${r.wins + r.dungeon_clears}`
       })
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle(titleMap[mode])
         .setBody(
           `Hmph, lihat tuh peringkat para Adventurer di Guild! Kamu di posisi ke berapa nih? 😤🏆\n\n` +
@@ -61,8 +62,10 @@ export default {
         .addReply('⚔️ Top Petarung', '.toprpg combat', { icon: 'REVIEW' })
       applyCommandFooter(btn)
 
+      btn.setContextInfo({ mentionedJid: mentions })
       return btn.send(m.chat, {
         quoted: m.raw,
+        mentions,
         contextInfo: { mentionedJid: mentions }
       })
     }
@@ -72,7 +75,7 @@ export default {
       return m.reply('Dasar nggak jelas! Arena Duel PvP cuma bisa dipakai di dalam Grup! 😤')
     }
 
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
 
     // A. Tolak Tantangan Duel (.duel reject / .duel tolak)
@@ -166,7 +169,7 @@ export default {
     }
 
     // C. Kirim Tantangan Duel (.duel @tag [taruhan])
-    const targetJid = await resolveRpgTarget(m, sock, { args })
+    const targetJid = await resolveRpgTarget(m, client, { args })
     if (!targetJid) {
       return m.reply(
         `⚔️ *ARENA DUEL PVP*\n\n` +
@@ -202,7 +205,7 @@ export default {
       expiresAt: Date.now() + 2 * 60 * 1000
     })
 
-    const btn = new Button(sock)
+    const btn = new Button(client)
       .setTitle('⚔️ Tantangan Duel Arena')
       .setBody(
         `Wah ada yang ngajak ribut nih! Berani terima nggak, @${canonicalTarget.split('@')[0]}?! 😤🔥\n\n` +
@@ -217,9 +220,11 @@ export default {
       .addReply('🏳️ Tolak Duel', '.duel reject', { icon: 'REVIEW' })
     applyCommandFooter(btn)
 
-    return btn.send(m.chat, {
-      quoted: m.raw,
-      contextInfo: { mentionedJid: [stats.player.jid, canonicalTarget] }
+    return sendPrivateButton(btn, m, client, [stats.player.jid, canonicalTarget], {
+      mentions: [stats.player.jid, canonicalTarget],
+      contextInfo: { mentionedJid: [stats.player.jid, canonicalTarget] },
+      publicIntro: `⚔️ @${stats.player.jid.split('@')[0]} mengirim tantangan *Duel PvP (${formatGold(bet)})* kepada @${canonicalTarget.split('@')[0]}! _(Undangan dikirim privat 🔒)_`,
+      publicMentions: [stats.player.jid, canonicalTarget]
     })
   }
 }

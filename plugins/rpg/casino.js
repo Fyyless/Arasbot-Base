@@ -1,5 +1,6 @@
 // plugins/rpg/casino.js
 
+import crypto from 'crypto'
 import { Button } from '../../lib/messageBuilder.js'
 import { formatGold } from '../../lib/rpg/catalog.js'
 import {
@@ -15,18 +16,164 @@ import {
   activeCoinflips,
   activeDiceDuels,
   activeBlackjacks,
+  activeSuits,
+  activeMines,
   ensurePlayer,
   randomInt,
   formatSection,
   formatQuestNotice,
+  getBotPhoneNumber,
   sendActionNotice,
+  sendPrivateButton,
   resolveRpgTarget
 } from '../../lib/rpg/combat.js'
 
 const SLOT_COOLDOWN = 15 * 1000 // Cooldown khusus mesin slot: 15 detik
 const MINI_GAME_COOLDOWN = 8 * 1000
+const MINES_TTL = 5 * 60 * 1000
 const MIN_BET = 100
 const MAX_BET = 50000
+
+const MINES_COORDS = [
+  'A1', 'A2', 'A3', 'A4',
+  'B1', 'B2', 'B3', 'B4',
+  'C1', 'C2', 'C3', 'C4',
+  'D1', 'D2', 'D3', 'D4'
+]
+
+function parseMinesCoord(raw) {
+  if (!raw) return -1
+  const clean = String(raw).trim().toUpperCase()
+  const idx = MINES_COORDS.indexOf(clean)
+  if (idx !== -1) return idx
+  if (/^([1-9]|1[0-6])$/.test(clean)) return parseInt(clean, 10) - 1
+  return -1
+}
+
+function renderMinesGrid(session, revealAll = false) {
+  const rowLabels = ['🅰️', '🅱️', '🇨', '🇩']
+  const lines = ['⬛ 1️⃣ 2️⃣ 3️⃣ 4️⃣']
+  for (let r = 0; r < 4; r++) {
+    const cells = []
+    for (let c = 0; c < 4; c++) {
+      const idx = r * 4 + c
+      if (session.boomIdx === idx) {
+        cells.push('💥')
+      } else if (session.revealed.has(idx)) {
+        cells.push('💎')
+      } else if (revealAll && session.bombs.has(idx)) {
+        cells.push('💣')
+      } else if (revealAll) {
+        cells.push('🔹')
+      } else {
+        cells.push('⬜')
+      }
+    }
+    lines.push(`${rowLabels[r]} ${cells.join(' ')}`)
+  }
+  return lines.join('\n')
+}
+
+function computeNextMinesMultiplier(currentMult, safeOpened, bombsCount) {
+  const remainingTotal = 16 - safeOpened
+  const remainingSafe = (16 - bombsCount) - safeOpened
+  if (remainingSafe <= 0) return currentMult
+  return Number((currentMult * (remainingTotal / remainingSafe) * 0.97).toFixed(2))
+}
+
+function buildMinesHud(client, session, note = '') {
+  const safeTotal = 16 - session.bombs.size
+  const currentPayout = session.revealed.size > 0
+    ? Math.floor(session.bet * session.multiplier)
+    : session.bet
+  const nextMult = computeNextMinesMultiplier(session.multiplier, session.revealed.size, session.bombs.size)
+
+  const btn = new Button(client)
+    .setTitle(`💣 Mines 4x4 (${session.bombs.size} Bom)`)
+    .setBody(
+      `Buka kotak berlian satu per satu tanpa menyentuh *💣 Bom*!\n\n` +
+      `${renderMinesGrid(session, false)}\n\n` +
+      formatSection('📊 *Meja Taruhan*', [
+        `🪙 *Taruhan Awal:* ${formatGold(session.bet)}`,
+        `📈 *Multiplier:* *${session.multiplier.toFixed(2)}x* _(Berikutnya: ${nextMult.toFixed(2)}x)_`,
+        `💎 *Terbuka:* ${session.revealed.size}/${safeTotal} kotak aman`,
+        session.revealed.size > 0 ? `💸 *Siap Cashout:* *${formatGold(currentPayout)}*` : `💡 _Buka minimal 1 kotak untuk membuka Cashout_`
+      ]) +
+      (note ? `\n\n📌 _${note}_` : '')
+    )
+
+  const sel = btn.addSelection('⛏️ Pilih Kotak Mines').makeSection('Buka Koordinat Aman', 'Buka')
+  for (let i = 0; i < 16; i++) {
+    if (!session.revealed.has(i)) {
+      sel.makeRow('', `💎 Buka Kotak ${MINES_COORDS[i]}`, `Pilih petak ${MINES_COORDS[i]}`, `.mines ${MINES_COORDS[i]}`)
+    }
+  }
+
+  if (session.revealed.size > 0) {
+    btn.addReply(`💸 Cashout (${formatGold(currentPayout)})`, '.mines cashout', { icon: 'REVIEW' })
+  }
+  btn.addReply('🎰 Menu Kasino', '.casino', { icon: 'REVIEW' })
+  applyCommandFooter(btn)
+  return btn
+}
+
+const SUIT_CHOICES = {
+  batu: { id: 'batu', emoji: '🪨', label: 'Batu', beats: 'gunting' },
+  gunting: { id: 'gunting', emoji: '✂️', label: 'Gunting', beats: 'kertas' },
+  kertas: { id: 'kertas', emoji: '📄', label: 'Kertas', beats: 'batu' }
+}
+
+function normalizeSuitChoice(raw) {
+  if (!raw) return null
+  const q = String(raw).toLowerCase().trim()
+  if (['batu', 'rock', 'b', 'stone'].includes(q)) return 'batu'
+  if (['gunting', 'scissors', 'scissor', 'g'].includes(q)) return 'gunting'
+  if (['kertas', 'paper', 'k'].includes(q)) return 'kertas'
+  return null
+}
+
+function judgeSuit(pick1, pick2) {
+  if (pick1 === pick2) return 0
+  return SUIT_CHOICES[pick1]?.beats === pick2 ? 1 : 2
+}
+
+function pruneExpiredSuits(now = Date.now()) {
+  for (const [id, sess] of activeSuits.entries()) {
+    if (!sess || now > sess.expiresAt) {
+      activeSuits.delete(id)
+    }
+  }
+}
+
+function findPendingSuitForGroup(chatJid, playerJid, sessionIdArg = null) {
+  pruneExpiredSuits()
+  if (sessionIdArg && activeSuits.has(sessionIdArg)) {
+    const s = activeSuits.get(sessionIdArg)
+    if (s.groupJid === chatJid && (s.p1.jid === playerJid || s.p2.jid === playerJid)) return s
+  }
+  let latest = null
+  for (const sess of activeSuits.values()) {
+    if (sess.groupJid === chatJid && (sess.p1.jid === playerJid || sess.p2.jid === playerJid)) {
+      if (!latest || sess.createdAt > latest.createdAt) latest = sess
+    }
+  }
+  return latest
+}
+
+function findActiveSuitForDm(playerJid, sessionIdArg = null) {
+  pruneExpiredSuits()
+  if (sessionIdArg && activeSuits.has(sessionIdArg)) {
+    const s = activeSuits.get(sessionIdArg)
+    if (s.p1.jid === playerJid || s.p2.jid === playerJid) return s
+  }
+  let latest = null
+  for (const sess of activeSuits.values()) {
+    if (sess.p1.jid === playerJid || sess.p2.jid === playerJid) {
+      if (!latest || sess.createdAt > latest.createdAt) latest = sess
+    }
+  }
+  return latest
+}
 
 const SLOT_SYMBOLS = [
   { icon: '🪙', weight: 28, mult: 4.5, name: 'Triple Koin' },
@@ -135,14 +282,14 @@ function formatHand(hand) {
 
 export default {
   command: 'casino',
-  alias: ['judi', 'slot', 'slots', 'coinflip', 'cf', 'dadu', 'dice', 'bj', 'blackjack'],
+  alias: ['judi', 'slot', 'slots', 'coinflip', 'cf', 'dadu', 'dice', 'bj', 'blackjack', 'suit', 'rps', 'suits', 'mines', 'ranjau', 'bom'],
   category: 'rpg',
-  description: 'Kasino Guild & Mini-Game Taruhan Cepat (Slot 15s CD, Coinflip, Dadu, Blackjack)',
+  description: 'Kasino Guild & Mini-Game Taruhan Cepat (Slot 15s CD, Coinflip, Dadu, Blackjack, Suit, Mines)',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
     const sub = (args[0] || '').toLowerCase()
-    const stats = await ensurePlayer(m, sock, { checkJail: true })
+    const stats = await ensurePlayer(m, client, { checkJail: true })
     if (!stats) return
 
     const { player } = stats
@@ -153,7 +300,7 @@ export default {
 
       const cd = checkRpgCooldown(player.jid, 'casino_slot', SLOT_COOLDOWN)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Mesin Slot Cooldown',
           text: `Mesin slot lagi dipanasi ulang! Tunggu *${cd.remainingText}* lagi sebelum spin lagi ya! 😤🎰`,
           cmd: `.slot ${bet}`,
@@ -187,7 +334,7 @@ export default {
         `▫️   ${grid[2].join('   ')}   ▫️`
 
       const nextBet = Math.min(MAX_BET, bet * 2)
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🎰 Mesin Slot 3x3')
         .setBody(
           `${slotDisplay}\n\n` +
@@ -258,7 +405,7 @@ export default {
         )
       }
 
-      const explicitTarget = await resolveRpgTarget(m, sock, { args })
+      const explicitTarget = await resolveRpgTarget(m, client, { args })
       if (explicitTarget) {
         if (!m.isGroup) return m.reply('Coinflip PvP antar member cuma bisa di dalam Grup ya!')
         if (explicitTarget === player.jid || explicitTarget === m.sender) {
@@ -283,7 +430,7 @@ export default {
           expiresAt: Date.now() + 2 * 60 * 1000
         })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🪙 Tantangan Coinflip PvP')
           .setBody(
             `@${targetPlayer.jid.split('@')[0]}, berani adu hoki lempar koin lawan @${player.jid.split('@')[0]}?! 😤🪙\n\n` +
@@ -298,9 +445,11 @@ export default {
           .addReply('🏳️ Tolak', '.cf reject', { icon: 'REVIEW' })
         applyCommandFooter(btn)
 
-        return btn.send(m.chat, {
-          quoted: m.raw,
-          contextInfo: { mentionedJid: [player.jid, targetPlayer.jid] }
+        return sendPrivateButton(btn, m, client, [player.jid, targetPlayer.jid], {
+          mentions: [player.jid, targetPlayer.jid],
+          contextInfo: { mentionedJid: [player.jid, targetPlayer.jid] },
+          publicIntro: `🪙 @${player.jid.split('@')[0]} menantang @${targetPlayer.jid.split('@')[0]} bermain *Coinflip PvP (${formatGold(bet)})*! _(Undangan dikirim privat 🔒)_`,
+          publicMentions: [player.jid, targetPlayer.jid]
         })
       }
 
@@ -308,7 +457,7 @@ export default {
       const sideMap = { head: 'head', heads: 'head', gambar: 'head', h: 'head', tail: 'tail', tails: 'tail', angka: 'tail', t: 'tail' }
       const chosenSide = sideMap[sub] || sideMap[(args[1] || '').toLowerCase()]
       if (!chosenSide && !/^\d+$/.test(sub)) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🪙 Coinflip Guild')
           .setBody(
             `Pilih sisi koin buat main lawan Bot, atau tag teman untuk duel cepat!\n\n` +
@@ -329,7 +478,7 @@ export default {
       const pick = chosenSide || 'head'
       const cd = checkRpgCooldown(player.jid, 'casino_cf', MINI_GAME_COOLDOWN)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Coinflip Cooldown',
           text: `Koin masih berputar! Tunggu *${cd.remainingText}* lagi ya!`,
           cmd: `.cf ${pick} ${bet}`,
@@ -348,7 +497,7 @@ export default {
       const updated = updatePlayer(player.jid, { gold: Math.max(0, player.gold + (win ? bet : -bet)) })
       const completed = advanceQuestProgress(player.jid, 'gamble', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🪙 Hasil Coinflip')
         .setBody(
           `Kamu memilih *${pick.toUpperCase()}* ➔ Koin mendarat di *${landed.toUpperCase()}*!\n\n` +
@@ -430,7 +579,7 @@ export default {
         )
       }
 
-      const explicitTarget = await resolveRpgTarget(m, sock, { args })
+      const explicitTarget = await resolveRpgTarget(m, client, { args })
       if (explicitTarget) {
         if (!m.isGroup) return m.reply('Adu Dadu PvP antar member cuma bisa di dalam Grup ya!')
         if (explicitTarget === player.jid || explicitTarget === m.sender) {
@@ -450,7 +599,7 @@ export default {
           expiresAt: Date.now() + 2 * 60 * 1000
         })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🎲 Tantangan Adu Dadu PvP')
           .setBody(
             `@${targetPlayer.jid.split('@')[0]}, ditantang lempar 2 dadu sama @${player.jid.split('@')[0]} nih! 😤🎲\n\n` +
@@ -465,9 +614,11 @@ export default {
           .addReply('🏳️ Tolak', '.dadu reject', { icon: 'REVIEW' })
         applyCommandFooter(btn)
 
-        return btn.send(m.chat, {
-          quoted: m.raw,
-          contextInfo: { mentionedJid: [player.jid, targetPlayer.jid] }
+        return sendPrivateButton(btn, m, client, [player.jid, targetPlayer.jid], {
+          mentions: [player.jid, targetPlayer.jid],
+          contextInfo: { mentionedJid: [player.jid, targetPlayer.jid] },
+          publicIntro: `🎲 @${player.jid.split('@')[0]} mengajak @${targetPlayer.jid.split('@')[0]} *Adu Dadu PvP (${formatGold(bet)})*! _(Undangan dikirim privat 🔒)_`,
+          publicMentions: [player.jid, targetPlayer.jid]
         })
       }
 
@@ -475,7 +626,7 @@ export default {
       const bet = parseBet(args, 200)
       const cd = checkRpgCooldown(player.jid, 'casino_dice', MINI_GAME_COOLDOWN)
       if (cd.onCooldown) {
-        return sendActionNotice(m, sock, {
+        return sendActionNotice(m, client, {
           title: '⏳ Adu Dadu Cooldown',
           text: `Dadunya lagi dikocok ulang! Tunggu *${cd.remainingText}* lagi ya!`,
           cmd: `.dadu ${bet}`,
@@ -507,7 +658,7 @@ export default {
       const updated = updatePlayer(player.jid, { gold: Math.max(0, player.gold + net) })
       const completed = advanceQuestProgress(player.jid, 'gamble', 1)
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🎲 Adu Dadu Bandar Guild')
         .setBody(
           `👤 *Dadu Kamu:* [${myDice[0]} & ${myDice[1]}] ➔ *Total ${mySum}*\n` +
@@ -543,7 +694,7 @@ export default {
           activeBlackjacks.delete(player.jid)
           const completed = advanceQuestProgress(player.jid, 'gamble', 1)
           const updated = getPlayer(player.jid)
-          const btn = new Button(sock)
+          const btn = new Button(client)
             .setTitle('🃏 Blackjack — BUST! (Lewat 21)')
             .setBody(
               `Aduh kelewatan *${pVal}*! Taruhan *${formatGold(session.bet)}* melayang deh! 😤💸\n\n` +
@@ -562,10 +713,10 @@ export default {
 
         if (pVal === 21) {
           // Otomatis Stand pada angka tepat 21
-          return resolveBlackjackStand(m, sock, session, player.jid)
+          return resolveBlackjackStand(m, client, session, player.jid)
         }
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🃏 Blackjack — Giliran Kamu')
           .setBody(
             formatSection('🎴 *Kartu di Meja*', [
@@ -577,17 +728,17 @@ export default {
           .addReply('🃏 Hit (Tambah)', '.bj hit', { icon: 'REVIEW' })
           .addReply('🛑 Stand (Tahan)', '.bj stand', { icon: 'REVIEW' })
         applyCommandFooter(btn)
-        return btn.send(m.chat, { quoted: m.raw })
+        return sendPrivateButton(btn, m, client, [player.jid, m.sender])
       }
 
       if (['stand', 'tahan', 'stop'].includes(sub)) {
         if (!session) return m.reply('Kamu belum punya meja Blackjack aktif! Mulai pakai *.bj [taruhan]* 🃏')
-        return resolveBlackjackStand(m, sock, session, player.jid)
+        return resolveBlackjackStand(m, client, session, player.jid)
       }
 
       if (session) {
         const pVal = handValue(session.playerHand)
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🃏 Meja Blackjack Aktif')
           .setBody(
             `Selesaikan dulu meja Blackjack-mu yang masih aktif! 😤\n\n` +
@@ -600,7 +751,7 @@ export default {
           .addReply('🃏 Hit', '.bj hit', { icon: 'REVIEW' })
           .addReply('🛑 Stand', '.bj stand', { icon: 'REVIEW' })
         applyCommandFooter(btn)
-        return btn.send(m.chat, { quoted: m.raw })
+        return sendPrivateButton(btn, m, client, [player.jid, m.sender])
       }
 
       const bet = parseBet(args, 300)
@@ -621,7 +772,7 @@ export default {
         const updated = updatePlayer(player.jid, { gold: latest.gold + payout })
         const completed = advanceQuestProgress(player.jid, 'gamble', 1)
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle(dVal === 21 ? '🃏 Blackjack — SERI!' : '🃏 NATURAL BLACKJACK (21)!')
           .setBody(
             formatSection('🎴 *Hasil Langsung*', [
@@ -645,7 +796,7 @@ export default {
         expiresAt: Date.now() + 3 * 60 * 1000
       })
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('🃏 Meja Blackjack 21')
         .setBody(
           `Taruhan *${formatGold(bet)}* dipasang! Pilih *Hit* untuk ambil kartu atau *Stand* untuk adu sama Dealer! 😤\n\n` +
@@ -657,34 +808,488 @@ export default {
         .addReply('🃏 Hit (Tambah)', '.bj hit', { icon: 'REVIEW' })
         .addReply('🛑 Stand (Tahan)', '.bj stand', { icon: 'REVIEW' })
       applyCommandFooter(btn)
+      return sendPrivateButton(btn, m, client, [player.jid, m.sender], {
+        publicIntro: `🃏 @${player.jid.split('@')[0]} membuka meja *Blackjack 21* dengan taruhan *${formatGold(bet)}*! _(Kartu disembunyikan 🔒)_`,
+        publicMentions: [player.jid]
+      })
+    }
+
+    // 5. SUIT BATU-GUNTING-KERTAS SOLO & PVP RAHASIA VIA sPR (.suit / .rps)
+    if (['suit', 'rps', 'suits'].includes(cmd)) {
+      if (['reject', 'tolak', 'batal', 'cancel'].includes(sub)) {
+        const sess = m.isGroup
+          ? findPendingSuitForGroup(m.chat, player.jid, args[1])
+          : findActiveSuitForDm(player.jid, args[1])
+        if (!sess) return m.reply('Nggak ada tantangan Suit PvP yang aktif saat ini tahu! 😒')
+        activeSuits.delete(sess.id)
+
+        const cancelMsg = `🏳️ @${player.jid.split('@')[0]} membatalkan tantangan *Suit PvP* melawan @${(sess.p1.jid === player.jid ? sess.p2.jid : sess.p1.jid).split('@')[0]}!`
+        if (!m.isGroup && sess.groupJid && client?.message?.send) {
+          await client.message.send(sess.groupJid, {
+            type: 'text',
+            text: cancelMsg
+          }, { mentions: [sess.p1.jid, sess.p2.jid] }).catch(() => {})
+        }
+        return m.reply(cancelMsg, { mentions: [sess.p1.jid, sess.p2.jid] })
+      }
+
+      const directDmPick = !m.isGroup && normalizeSuitChoice(sub) && findActiveSuitForDm(player.jid, args[1])
+      if (sub === 'secret' || directDmPick) {
+        if (m.isGroup) {
+          return m.reply('🤫 Kirim pilihan rahasia Suit lewat *DM/Chat Pribadi Bot* ya biar nggak dicontek lawan!')
+        }
+
+        let sessionIdArg = null
+        let pickKey = null
+        if (sub === 'secret') {
+          const a1Pick = normalizeSuitChoice(args[1])
+          const a2Pick = normalizeSuitChoice(args[2])
+          if (a2Pick) {
+            sessionIdArg = args[1]
+            pickKey = a2Pick
+          } else if (a1Pick) {
+            pickKey = a1Pick
+            sessionIdArg = args[2] || null
+          }
+        } else {
+          pickKey = normalizeSuitChoice(sub)
+          sessionIdArg = args[1] || null
+        }
+
+        if (!pickKey) {
+          return m.reply('Pilihan Suit tidak valid! Pilih *batu*, *kertas*, atau *gunting* ya!')
+        }
+
+        const sess = findActiveSuitForDm(player.jid, sessionIdArg)
+        if (!sess) {
+          return m.reply('Tantangan Suit PvP tidak ditemukan atau sudah kedaluwarsa (2 menit)! 😤')
+        }
+
+        if (sess.picks[player.jid]) {
+          const locked = SUIT_CHOICES[sess.picks[player.jid]]
+          return m.reply(`🔒 Pilihanmu sudah dikunci sebagai *${locked.emoji} ${locked.label}*! Menunggu lawan memilih lewat DM.`)
+        }
+
+        sess.picks[player.jid] = pickKey
+        const oppRole = sess.p1.jid === player.jid ? sess.p2 : sess.p1
+
+        if (!sess.picks[oppRole.jid]) {
+          const pickedMeta = SUIT_CHOICES[pickKey]
+          if (sess.groupJid && client?.message?.send) {
+            await client.message.send(sess.groupJid, {
+              type: 'text',
+              text: `🔒 @${player.jid.split('@')[0]} sudah mengunci pilihan *Suit PvP*! Tinggal menunggu @${oppRole.jid.split('@')[0]} memilih lewat DM~`
+            }, { mentions: [player.jid, oppRole.jid] }).catch(() => {})
+          }
+          return m.reply(
+            `🔒 *PILIHAN SUIT TERKUNCI!*\n\n` +
+            formatSection('🤫 *Kartu Rahasiamu*', [
+              `🎯 *Pilihan:* ${pickedMeta.emoji} *${pickedMeta.label}*`,
+              `🪙 *Taruhan:* ${formatGold(sess.bet)}`,
+              `⏳ *Status:* Menunggu *${oppRole.name}* memilih lewat DM Bot...`
+            ])
+          )
+        }
+
+        // Kedua pemain sudah memilih -> hapus sesi lebih dulu agar atomik, lalu umumkan ke grup
+        activeSuits.delete(sess.id)
+
+        const p1 = getPlayer(sess.p1.jid)
+        const p2 = getPlayer(sess.p2.jid)
+        if (!p1 || !p2 || p1.gold < sess.bet || p2.gold < sess.bet) {
+          const cancelNote = `💸 Duel Suit PvP dibatalkan karena saldo salah satu pemain tidak lagi cukup untuk taruhan *${formatGold(sess.bet)}*!`
+          if (sess.groupJid && client?.message?.send) {
+            await client.message.send(sess.groupJid, { type: 'text', text: cancelNote }, { mentions: [sess.p1.jid, sess.p2.jid] }).catch(() => {})
+          }
+          return m.reply(cancelNote)
+        }
+
+        const pick1 = sess.picks[p1.jid]
+        const pick2 = sess.picks[p2.jid]
+        const m1 = SUIT_CHOICES[pick1]
+        const m2 = SUIT_CHOICES[pick2]
+        const outcome = judgeSuit(pick1, pick2)
+
+        advanceQuestProgress(p1.jid, 'gamble', 1)
+        advanceQuestProgress(p2.jid, 'gamble', 1)
+
+        if (outcome === 0) {
+          const drawBtn = new Button(client)
+            .setTitle('✌️ Hasil Suit PvP — SERI!')
+            .setBody(
+              `Kedua pemain memilih *${m1.emoji} ${m1.label}* di waktu yang sama! 😤🤝\n\n` +
+              formatSection('🃏 *Showdown Pilihan Rahasia*', [
+                `🔴 @${p1.jid.split('@')[0]} ➔ ${m1.emoji} *${m1.label}*`,
+                `🔵 @${p2.jid.split('@')[0]} ➔ ${m2.emoji} *${m2.label}*`,
+                `🤝 *Hasil:* Seri! Tidak ada Gold yang berpindah tangan.`
+              ])
+            )
+            .addReply('🎰 Kasino', '.casino', { icon: 'REVIEW' })
+            .addReply('🏦 Bank ATM', '.bank', { icon: 'REVIEW' })
+          applyCommandFooter(drawBtn)
+
+          await drawBtn.send(sess.groupJid, {
+            mentions: [p1.jid, p2.jid],
+            contextInfo: { mentionedJid: [p1.jid, p2.jid] }
+          })
+          return m.reply(`🤝 Pilihan terkunci (*${m2.emoji} ${m2.label}* / *${m1.emoji} ${m1.label}*)! Hasil *Seri* sudah diumumkan ke grup!`)
+        }
+
+        const winner = outcome === 1 ? p1 : p2
+        const loser = outcome === 1 ? p2 : p1
+        updatePlayer(winner.jid, { gold: winner.gold + sess.bet })
+        updatePlayer(loser.jid, { gold: Math.max(0, loser.gold - sess.bet) })
+
+        const resBtn = new Button(client)
+          .setTitle('✌️ Hasil Duel Suit PvP')
+          .setBody(
+            `Kedua pilihan rahasia akhirnya dibuka! Ini pemenang duel *Suit PvP* kali ini! 🔥\n\n` +
+            formatSection('🃏 *Showdown Pilihan*', [
+              `🔴 @${p1.jid.split('@')[0]} ➔ ${m1.emoji} *${m1.label}*`,
+              `🔵 @${p2.jid.split('@')[0]} ➔ ${m2.emoji} *${m2.label}*`
+            ]) +
+            `\n\n` +
+            formatSection('🏆 *Pemenang*', [
+              `👑 *Juara:* @${winner.jid.split('@')[0]} (+${formatGold(sess.bet)})`,
+              `💸 *Kalah:* @${loser.jid.split('@')[0]} (-${formatGold(sess.bet)})`
+            ])
+          )
+          .addReply('🎰 Kasino', '.casino', { icon: 'REVIEW' })
+          .addReply('🏦 Simpan Bank', '.nabung all', { icon: 'REVIEW' })
+        applyCommandFooter(resBtn)
+
+        await resBtn.send(sess.groupJid, {
+          mentions: [p1.jid, p2.jid],
+          contextInfo: { mentionedJid: [p1.jid, p2.jid] }
+        })
+        return m.reply(`✅ Pilihan terkunci! Hasil akhir *Suit PvP* sudah diumumkan di grup — selamat/cek hasilnya di sana ya!`)
+      }
+
+      // Challenge PvP di Grup (.suit @tag [bet])
+      const explicitTarget = await resolveRpgTarget(m, client, { args })
+      if (explicitTarget) {
+        if (!m.isGroup) return m.reply('Suit PvP antar member cuma bisa dimulai di dalam Grup ya!')
+        if (explicitTarget === player.jid || explicitTarget === m.sender) {
+          return m.reply('B-Baka! Mana bisa main Suit PvP lawan diri sendiri?! 😤')
+        }
+
+        const targetPlayer = getPlayer(explicitTarget)
+        if (!targetPlayer) return m.reply('Member yang kamu tag belum terdaftar sebagai Adventurer tahu!')
+
+        const bet = parseBet(args, 500)
+        if (player.gold < bet) return m.reply(`Dompetmu kurang buat taruhan *${formatGold(bet)}*!`)
+        if (targetPlayer.gold < bet) return m.reply(`Dompet *${targetPlayer.name}* belum cukup buat taruhan *${formatGold(bet)}*!`)
+
+        pruneExpiredSuits()
+        // Bersihkan tantangan lama antara pasangan yang sama agar rapi
+        for (const [oldId, oldSess] of activeSuits.entries()) {
+          const samePair =
+            oldSess.groupJid === m.chat &&
+            ((oldSess.p1.jid === player.jid && oldSess.p2.jid === targetPlayer.jid) ||
+              (oldSess.p1.jid === targetPlayer.jid && oldSess.p2.jid === player.jid))
+          if (samePair) activeSuits.delete(oldId)
+        }
+
+        const sessId = crypto.randomBytes(3).toString('hex')
+        activeSuits.set(sessId, {
+          id: sessId,
+          groupJid: m.chat,
+          p1: { jid: player.jid, name: player.name },
+          p2: { jid: targetPlayer.jid, name: targetPlayer.name },
+          bet,
+          picks: {},
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 2 * 60 * 1000
+        })
+
+        const botPhone = getBotPhoneNumber(client)
+        const dmHintLines = [
+          `🔴 *Pemain 1:* ${player.name}`,
+          `🔵 *Pemain 2:* ${targetPlayer.name}`,
+          `🪙 *Taruhan:* ${formatGold(bet)}`,
+          `🔑 *Kode Sesi:* \`${sessId}\` _(Batas 2 Menit)_`
+        ]
+
+        const btn = new Button(client)
+          .setTitle('✌️ Tantangan Suit PvP (Rahasia)')
+          .setBody(
+            `@${player.jid.split('@')[0]} vs @${targetPlayer.jid.split('@')[0]}! Biar nggak saling nyontek, pilih langkahmu secara rahasia lewat *DM Bot* lalu hasil otomatis keluar di grup ini! 🔒😤\n\n` +
+            formatSection('📋 *Detail Duel*', dmHintLines) +
+            `\n\n💡 _Klik tombol di bawah untuk langsung pilih di DM Bot, atau chat DM manual:_ \`.suit secret ${sessId} batu/kertas/gunting\``
+          )
+
+        if (botPhone) {
+          btn
+            .addUrl('🪨 Pilih Batu (DM)', `https://wa.me/${botPhone}?text=${encodeURIComponent(`.suit secret ${sessId} batu`)}`)
+            .addUrl('📄 Pilih Kertas (DM)', `https://wa.me/${botPhone}?text=${encodeURIComponent(`.suit secret ${sessId} kertas`)}`)
+            .addUrl('✂️ Pilih Gunting (DM)', `https://wa.me/${botPhone}?text=${encodeURIComponent(`.suit secret ${sessId} gunting`)}`)
+        }
+        btn.addReply('🏳️ Tolak / Batal', `.suit reject ${sessId}`, { icon: 'REVIEW' })
+        applyCommandFooter(btn)
+
+        return sendPrivateButton(btn, m, client, [player.jid, targetPlayer.jid], {
+          mentions: [player.jid, targetPlayer.jid],
+          contextInfo: { mentionedJid: [player.jid, targetPlayer.jid] },
+          publicIntro: `✌️ @${player.jid.split('@')[0]} menantang @${targetPlayer.jid.split('@')[0]} berduel *Suit PvP (${formatGold(bet)})*! _(Panel rahasia dikirim ke pemain 🔒)_`,
+          publicMentions: [player.jid, targetPlayer.jid]
+        })
+      }
+
+      // Solo Suit vs Bandar Guild (.suit [batu/kertas/gunting] [bet])
+      const soloPick = normalizeSuitChoice(sub)
+      const bet = parseBet(args, 200)
+
+      if (!soloPick) {
+        const btn = new Button(client)
+          .setTitle('✌️ Suit Batu-Gunting-Kertas')
+          .setBody(
+            `Pilih *Batu*, *Kertas*, atau *Gunting* buat adu nasib lawan Bandar Guild, atau tag teman pakai *\`.suit @tag [bet]\`* buat duel PvP rahasia via DM! 😤✨\n\n` +
+            formatSection('📋 *Aturan*', [
+              `🪨 Batu kalahkan ✂️ Gunting`,
+              `✂️ Gunting kalahkan 📄 Kertas`,
+              `📄 Kertas kalahkan 🪨 Batu`,
+              `🪙 *Taruhan Default:* 200 Gold (Menang +95%)`
+            ])
+          )
+          .addReply('🪨 Pilih Batu', `.suit batu ${bet}`, { icon: 'REVIEW' })
+          .addReply('📄 Pilih Kertas', `.suit kertas ${bet}`, { icon: 'REVIEW' })
+          .addReply('✂️ Pilih Gunting', `.suit gunting ${bet}`, { icon: 'REVIEW' })
+          .addReply('🎰 Menu Kasino', '.casino', { icon: 'REVIEW' })
+        applyCommandFooter(btn)
+        return btn.send(m.chat, { quoted: m.raw })
+      }
+
+      const cd = checkRpgCooldown(player.jid, 'casino_suit', MINI_GAME_COOLDOWN)
+      if (cd.onCooldown) {
+        return sendActionNotice(m, client, {
+          title: '⏳ Suit Cooldown',
+          text: `Bandar lagi siap-siap nge-roll! Tunggu *${cd.remainingText}* lagi ya!`,
+          cmd: `.suit ${soloPick} ${bet}`,
+          buttons: [
+            { label: '🪨 Batu', id: `.suit batu ${bet}` },
+            { label: '📄 Kertas', id: `.suit kertas ${bet}` },
+            { label: '✂️ Gunting', id: `.suit gunting ${bet}` }
+          ]
+        })
+      }
+
+      if (player.gold < bet) return m.reply(`Dompetmu kurang buat taruhan *${formatGold(bet)}*!`)
+
+      setRpgCooldown(player.jid, 'casino_suit')
+      const keys = ['batu', 'kertas', 'gunting']
+      const botPick = keys[randomInt(0, keys.length - 1)]
+      const outcome = judgeSuit(soloPick, botPick)
+      const myMeta = SUIT_CHOICES[soloPick]
+      const botMeta = SUIT_CHOICES[botPick]
+
+      let net = 0
+      let titleOutcome = '🤝 Seri! Taruhan Dikembalikan'
+      if (outcome === 1) {
+        net = Math.floor(bet * 0.95)
+        titleOutcome = '🎉 Kamu Menang Lawan Bandar!'
+      } else if (outcome === 2) {
+        net = -bet
+        titleOutcome = '💨 Kamu Kalah dari Bandar!'
+      }
+
+      const updated = updatePlayer(player.jid, { gold: Math.max(0, player.gold + net) })
+      const completed = advanceQuestProgress(player.jid, 'gamble', 1)
+
+      const btn = new Button(client)
+        .setTitle('✌️ Hasil Suit vs Bandar')
+        .setBody(
+          `👤 *Kamu:* ${myMeta.emoji} *${myMeta.label}*\n` +
+          `🤖 *Bandar:* ${botMeta.emoji} *${botMeta.label}*\n\n` +
+          formatSection(titleOutcome, [
+            `🪙 *Taruhan:* ${formatGold(bet)}`,
+            `📊 *Profit / Rugi:* ${net > 0 ? `+${formatGold(net)}` : net < 0 ? `-${formatGold(Math.abs(net))}` : '0 Gold'}`,
+            `👛 *Saldo Dompet:* ${formatGold(updated.gold)}`
+          ]) +
+          formatQuestNotice(completed)
+        )
+        .addReply('🪨 Batu Lagi', `.suit batu ${bet}`, { icon: 'REVIEW' })
+        .addReply('📄 Kertas Lagi', `.suit kertas ${bet}`, { icon: 'REVIEW' })
+        .addReply('✂️ Gunting Lagi', `.suit gunting ${bet}`, { icon: 'REVIEW' })
+        .addReply('🏦 Simpan Bank', '.nabung all', { icon: 'REVIEW' })
+      applyCommandFooter(btn)
       return btn.send(m.chat, { quoted: m.raw })
     }
 
-    // 5. DASHBOARD KASINO GUILD (.casino)
-    const btn = new Button(sock)
+    // 6. MINES 4x4 ESCALATING CASINO (.mines / .ranjau / .bom)
+    if (['mines', 'ranjau', 'bom'].includes(cmd)) {
+      let session = activeMines.get(player.jid)
+      if (session && Date.now() > session.expiresAt) {
+        activeMines.delete(player.jid)
+        session = null
+      }
+
+      if (['cashout', 'ambil', 'tarik', 'stop'].includes(sub)) {
+        if (!session) return m.reply('Kamu nggak punya sesi *Mines 4x4* yang aktif! Mulai pakai *.mines [bet] [bom]* 💣')
+        if (session.revealed.size <= 0) {
+          return m.reply('Buka minimal 1 kotak aman dulu sebelum Cashout, baka! 😤')
+        }
+
+        activeMines.delete(player.jid)
+        const payout = Math.floor(session.bet * session.multiplier)
+        const latest = getPlayer(player.jid)
+        const updated = updatePlayer(player.jid, { gold: (latest?.gold || 0) + payout })
+        const completed = advanceQuestProgress(player.jid, 'gamble', 1)
+
+        const btn = new Button(client)
+          .setTitle(`💸 Mines Cashout (${session.multiplier.toFixed(2)}x)`)
+          .setBody(
+            `Cakep! Kamu berhenti di waktu yang tepat dan mengantongi *${formatGold(payout)}*! 😤💎\n\n` +
+            `${renderMinesGrid(session, true)}\n\n` +
+            formatSection('📊 *Rincian Hasil*', [
+              `🪙 *Taruhan:* ${formatGold(session.bet)} (${session.bombs.size} Bom)`,
+              `💎 *Kotak Aman:* ${session.revealed.size}/${16 - session.bombs.size}`,
+              `💰 *Cair:* +${formatGold(payout)}`,
+              `👛 *Saldo Dompet:* ${formatGold(updated.gold)}`
+            ]) +
+            formatQuestNotice(completed)
+          )
+          .addReply(`💣 Main Lagi (${session.bet})`, `.mines ${session.bet} ${session.bombs.size}`, { icon: 'REVIEW' })
+          .addReply('🏦 Simpan Bank', '.nabung all', { icon: 'REVIEW' })
+        applyCommandFooter(btn)
+        return btn.send(m.chat, { quoted: m.raw })
+      }
+
+      const rawPick = ['buka', 'open', 'pilih'].includes(sub) ? args[1] : sub
+      const pickIdx = parseMinesCoord(rawPick)
+      if (pickIdx !== -1) {
+        if (!session) {
+          return m.reply('Belum ada meja Mines yang aktif! Mulai dulu pakai *.mines [taruhan] [jumlah_bom]*!')
+        }
+        if (session.revealed.has(pickIdx)) {
+          const hud = buildMinesHud(client, session, `Kotak ${MINES_COORDS[pickIdx]} sudah dibuka! Pilih kotak lain.`)
+          return sendPrivateButton(hud, m, client, [player.jid, m.sender])
+        }
+
+        if (session.bombs.has(pickIdx)) {
+          session.boomIdx = pickIdx
+          activeMines.delete(player.jid)
+          const completed = advanceQuestProgress(player.jid, 'gamble', 1)
+          const latest = getPlayer(player.jid)
+
+          const btn = new Button(client)
+            .setTitle('💥 DUAR! Kena Bom Mines!')
+            .setBody(
+              `Aduh! Kotak *${MINES_COORDS[pickIdx]}* berisi *💣 Bom*! Taruhan *${formatGold(session.bet)}* hangus deh! 😤💸\n\n` +
+              `${renderMinesGrid(session, true)}\n\n` +
+              formatSection('📉 *Hasil Meja*', [
+                `💥 *Kena Bom:* ${MINES_COORDS[pickIdx]}`,
+                `👛 *Saldo Dompet:* ${formatGold(latest.gold)}`
+              ]) +
+              formatQuestNotice(completed)
+            )
+            .addReply(`💣 Coba Lagi (${session.bet})`, `.mines ${session.bet} ${session.bombs.size}`, { icon: 'REVIEW' })
+            .addReply('🎰 Menu Kasino', '.casino', { icon: 'REVIEW' })
+          applyCommandFooter(btn)
+          return btn.send(m.chat, { quoted: m.raw })
+        }
+
+        const nextMult = computeNextMinesMultiplier(session.multiplier, session.revealed.size, session.bombs.size)
+        session.revealed.add(pickIdx)
+        session.multiplier = nextMult
+        session.expiresAt = Date.now() + MINES_TTL
+
+        const safeTotal = 16 - session.bombs.size
+        if (session.revealed.size >= safeTotal) {
+          activeMines.delete(player.jid)
+          const payout = Math.floor(session.bet * session.multiplier)
+          const latest = getPlayer(player.jid)
+          const updated = updatePlayer(player.jid, { gold: (latest?.gold || 0) + payout })
+          const completed = advanceQuestProgress(player.jid, 'gamble', 1)
+
+          const btn = new Button(client)
+            .setTitle(`👑 FULL CLEAR MINES (${session.multiplier.toFixed(2)}x)!`)
+            .setBody(
+              `GILA! Seluruh *${safeTotal}* kotak aman berhasil kamu sapu bersih! 😤💎\n\n` +
+              `${renderMinesGrid(session, true)}\n\n` +
+              formatSection('🏆 *Jackpot Full Clear*', [
+                `🪙 *Taruhan:* ${formatGold(session.bet)} (${session.bombs.size} Bom)`,
+                `💰 *Total Cair:* +${formatGold(payout)}`,
+                `👛 *Saldo Dompet:* ${formatGold(updated.gold)}`
+              ]) +
+              formatQuestNotice(completed)
+            )
+            .addReply(`💣 Main Lagi (${session.bet})`, `.mines ${session.bet} ${session.bombs.size}`, { icon: 'REVIEW' })
+            .addReply('🏦 Simpan Bank', '.nabung all', { icon: 'REVIEW' })
+          applyCommandFooter(btn)
+          return btn.send(m.chat, { quoted: m.raw })
+        }
+
+        const hud = buildMinesHud(client, session, `💎 Kotak ${MINES_COORDS[pickIdx]} AMAN! Multiplier naik ke ${session.multiplier.toFixed(2)}x!`)
+        return sendPrivateButton(hud, m, client, [player.jid, m.sender])
+      }
+
+      if (session) {
+        const hud = buildMinesHud(client, session)
+        return sendPrivateButton(hud, m, client, [player.jid, m.sender])
+      }
+
+      const numArgs = args.filter((a) => /^\d+$/.test(a)).map((n) => parseInt(n, 10))
+      const betArg = numArgs.find((n) => n >= MIN_BET) ?? 200
+      const bet = Math.max(MIN_BET, Math.min(MAX_BET, betArg))
+      const bombArg = numArgs.find((n) => n >= 2 && n <= 8) ?? 3
+      const bombsCount = Math.max(2, Math.min(8, bombArg))
+
+      if (player.gold < bet) {
+        return m.reply(`Dompetmu kurang buat taruhan Mines *${formatGold(bet)}*!`)
+      }
+
+      // Potong taruhan di awal agar aman dari cheat
+      updatePlayer(player.jid, { gold: player.gold - bet })
+
+      const pool = Array.from({ length: 16 }, (_, i) => i)
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[pool[i], pool[j]] = [pool[j], pool[i]]
+      }
+      session = {
+        bet,
+        bombs: new Set(pool.slice(0, bombsCount)),
+        revealed: new Set(),
+        multiplier: 1.0,
+        boomIdx: -1,
+        expiresAt: Date.now() + MINES_TTL
+      }
+      activeMines.set(player.jid, session)
+
+      const hud = buildMinesHud(client, session)
+      return sendPrivateButton(hud, m, client, [player.jid, m.sender], {
+        publicIntro: `💣 @${player.jid.split('@')[0]} membuka papan *Mines 4x4 (${bombsCount} Bom)* taruhan *${formatGold(bet)}*! _(Papan disembunyikan 🔒)_`,
+        publicMentions: [player.jid]
+      })
+    }
+
+    // 7. DASHBOARD KASINO GUILD (.casino)
+    const btn = new Button(client)
       .setTitle('🎰 Kasino & Mini-Game Guild')
       .setBody(
         `Iseng nunggu cooldown dungeon atau mau gandakan Gold dompetmu? Hati-hati bangkrut ya, baka! 😤🪙\n\n` +
         `👛 *Dompet Kamu:* ${formatGold(player.gold)}\n\n` +
         formatSection('🎮 *Permainan Tersedia*', [
           `🎰 *\`.slot [bet]\`* — Mesin Slot 3x3 (5 Garis • Cooldown 15 detik • Max 50x!)`,
+          `💣 *\`.mines [bet] [bom]\`* — Mines 4x4 (Pilih kotak aman & Cashout kapan saja!)`,
           `🪙 *\`.cf [head/tail] [bet]\`* — Coinflip Solo atau *\`.cf @tag [bet]\`* PvP`,
           `🎲 *\`.dadu [bet]\`* — Adu Dadu Solo atau *\`.dadu @tag [bet]\`* PvP`,
+          `✌️ *\`.suit [batu/kertas/gunting] [bet]\`* — Suit Solo atau *\`.suit @tag [bet]\`* Rahasia DM`,
           `🃏 *\`.bj [bet]\`* — Blackjack 21 interaktif lawan Dealer`
         ])
       )
+      .addReply('💣 Mines 200', '.mines 200', { icon: 'REVIEW' })
       .addReply('🎰 Slot 200', '.slot 200', { icon: 'REVIEW' })
-      .addReply('🪙 Coinflip 200', '.cf head 200', { icon: 'REVIEW' })
+      .addReply('✌️ Suit 200', '.suit', { icon: 'REVIEW' })
       .addReply('🎲 Dadu 200', '.dadu 200', { icon: 'REVIEW' })
       .addReply('🃏 Blackjack 300', '.bj 300', { icon: 'REVIEW' })
-      .addReply('🏦 Bank ATM', '.bank', { icon: 'REVIEW' })
     applyCommandFooter(btn)
 
     return btn.send(m.chat, { quoted: m.raw })
   }
 }
 
-async function resolveBlackjackStand(m, sock, session, playerJid) {
+async function resolveBlackjackStand(m, client, session, playerJid) {
   activeBlackjacks.delete(playerJid)
 
   while (handValue(session.dealerHand) < 17 && session.deck.length > 0) {
@@ -708,7 +1313,7 @@ async function resolveBlackjackStand(m, sock, session, playerJid) {
   const updated = updatePlayer(playerJid, { gold: (latest?.gold || 0) + payout })
   const completed = advanceQuestProgress(playerJid, 'gamble', 1)
 
-  const btn = new Button(sock)
+  const btn = new Button(client)
     .setTitle(`🃏 Blackjack — ${resultTitle}`)
     .setBody(
       formatSection('🎴 *Showdown Meja Kartu*', [

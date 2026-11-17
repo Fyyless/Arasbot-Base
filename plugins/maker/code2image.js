@@ -6,7 +6,7 @@ export default {
   category: 'maker',
   description: 'Mengubah teks kode sumber pemrograman menjadi gambar editor estetik ala Carbon/Ray.so.',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const code = args.join(' ').trim()
 
     if (!code) {
@@ -28,7 +28,7 @@ export default {
 
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'image',
         media: imageBuffer,
         caption: `💻 *Code to Image (Ray.so Style)*\n\n_Dibuat dengan Arasbot Engine ✨_`

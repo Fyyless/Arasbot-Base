@@ -63,14 +63,14 @@ function patchParticipants(jid, action, participants) {
   })
 }
 
-export function groupEventHandler(sock) {
-  sock.on('group', async (event) => {
+export function groupEventHandler(client) {
+  client.on('group', async (event) => {
     const jid = event?.groupJid || event?.chatJid
     if (!jid) return
 
     // Pastikan metadata grup sudah di-fetch jika belum ada di cache
     if (!hasGroupMetadata(jid)) {
-      await getGroupMetadata(jid, sock).catch(() => null)
+      await getGroupMetadata(jid, client).catch(() => null)
     }
 
     const action = String(event?.action || '').toLowerCase()
@@ -84,7 +84,7 @@ export function groupEventHandler(sock) {
 
       // Jalankan handler Welcome / Left jika ada member masuk atau keluar
       if (action === 'add' || action === 'remove') {
-        handleGroupParticipant(event, sock).catch((err) => {
+        handleGroupParticipant(event, client).catch((err) => {
           console.error(chalk.red('[GROUP PARTICIPANT] Error:'), err?.message || err)
         })
       }
@@ -94,7 +94,7 @@ export function groupEventHandler(sock) {
 
     const needsFullRefresh = GROUP_METADATA_EVENTS_NEEDING_REFRESH.has(action)
     invalidateGroupMetadata(jid)
-    await getGroupMetadata(jid, sock, { force: needsFullRefresh })
+    await getGroupMetadata(jid, client, { force: needsFullRefresh })
     console.log(chalk.blue(`[GROUP CACHE] Refresh metadata (${action || 'update'}) di ${jid}`))
   })
 }

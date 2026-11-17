@@ -8,7 +8,7 @@ export default {
   help: '<url_facebook>',
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const rawInput = args[0]?.trim()
 
     if (!rawInput) {
@@ -50,7 +50,7 @@ export default {
 
       const vidBuffer = Buffer.from(await vidRes.arrayBuffer())
 
-      return sock.message.send(m.chat, {
+      return client.message.send(m.chat, {
         type: 'video',
         media: vidBuffer,
         mimetype: 'video/mp4',

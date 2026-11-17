@@ -8,7 +8,7 @@ export default {
   category: 'maker',
   description: 'Membuat stiker teks gaya album Brat Charli XCX.',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const text = args.join(' ').trim()
 
     if (!text) {
@@ -36,7 +36,7 @@ export default {
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer)
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'sticker',
         media: stickerBuffer,
         isAnimated

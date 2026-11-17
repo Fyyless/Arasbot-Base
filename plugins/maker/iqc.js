@@ -9,7 +9,7 @@ export default {
   description: 'Membuat gambar tangkapan layar chat WhatsApp bergaya iPhone iOS (mendukung reply pesan & gambar).',
   help: '[teks] | reply pesan / gambar',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     let rawText = args.join(' ').trim()
     let text = rawText
     let replySender = null
@@ -89,7 +89,7 @@ export default {
 
       const imageBuffer = Buffer.from(await res.arrayBuffer())
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'image',
         media: imageBuffer,
         caption: `📱 *iPhone Quote Chat (iOS)*\n\n_Dibuat dengan Arasbot Engine ✨_`

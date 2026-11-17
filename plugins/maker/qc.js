@@ -13,7 +13,7 @@ export default {
   category: 'maker',
   description: 'Membuat stiker gelembung chat WhatsApp (Quote Chat).',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     let color = 'black'
     let rawText = args.join(' ').trim()
 
@@ -43,7 +43,7 @@ export default {
       let avatarUrl = 'https://files.catbox.moe/nwvkbt.png'
       try {
         const cleanTarget = targetSender.replace(/:\d+@/, '@')
-        const pp = await sock.profile?.getPictureUrl?.(cleanTarget).catch(() => null)
+        const pp = await client.profile?.getPictureUrl?.(cleanTarget).catch(() => null)
         if (pp) avatarUrl = pp
       } catch {}
 
@@ -68,7 +68,7 @@ export default {
         author: username
       })
 
-      await sock.message.send(m.chat, {
+      await client.message.send(m.chat, {
         type: 'sticker',
         media: stickerBuffer,
         isAnimated

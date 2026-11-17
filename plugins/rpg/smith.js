@@ -43,9 +43,9 @@ export default {
   category: 'rpg',
   description: 'Bengkel Blacksmith: Upgrade Tier Alat, Tempa (+1 s/d +10), Repair, & Crafting/Masak',
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const cmd = m.command
-    const stats = await ensurePlayer(m, sock)
+    const stats = await ensurePlayer(m, client)
     if (!stats) return
 
     const { player, tools } = stats
@@ -146,7 +146,7 @@ export default {
           ])
         })
 
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🍳 Dapur, Crafting & Alkimia')
           .setBody(
             `Mau masak, merakit peti, atau meracik ramuan Alkimia? Cek bahanmu di bawah sebelum mulai ya! 😤🔥\n\n` +
@@ -222,7 +222,7 @@ export default {
     if (['tempa', 'enhance'].includes(cmd)) {
       const slotKey = SLOT_ALIASES[(args[0] || '').toLowerCase()]
       if (!slotKey) {
-        const btn = new Button(sock)
+        const btn = new Button(client)
           .setTitle('🔥 Tempa Peralatan (+1 s/d +10)')
           .setBody(
             `Menempa alat bikin efeknya naik tajam (+12% Stat Tempur / +8% Hasil Kerja). Tenang, kalau gagal alatmu nggak bakal hancur! 😤🔨\n\n` +
@@ -311,7 +311,7 @@ export default {
         ])
       })
 
-      const btn = new Button(sock)
+      const btn = new Button(client)
         .setTitle('⬆️ Upgrade Tier Peralatan')
         .setBody(
           `Tingkatkan Tier alatmu dari *Kayu ➔ Besi ➔ Emas ➔ Berlian ➔ Mythril* biar makin sakit & deras hasilnya! 😤🔨\n\n` +

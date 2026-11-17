@@ -11,6 +11,7 @@ import {
   TOOL_SLOTS,
   DAILY_QUEST_POOL,
   DAILY_QUEST_GRAND_BONUS,
+  WORLD_MAPS,
   expRequiredForLevel
 } from '../lib/rpg/catalog.js'
 import { findContact } from './contacts.js'
@@ -110,6 +111,12 @@ if (!playerCols.has('rebirth')) {
 }
 if (!playerCols.has('garden_slots')) {
   db.exec('ALTER TABLE rpg_players ADD COLUMN garden_slots INTEGER NOT NULL DEFAULT 2')
+}
+if (!playerCols.has('current_map')) {
+  db.exec("ALTER TABLE rpg_players ADD COLUMN current_map TEXT NOT NULL DEFAULT 'desa_awal'")
+}
+if (!playerCols.has('defeated_bosses')) {
+  db.exec("ALTER TABLE rpg_players ADD COLUMN defeated_bosses TEXT NOT NULL DEFAULT '[]'")
 }
 
 // LRU Cache untuk profil player aktif
@@ -261,7 +268,7 @@ export function updatePlayer(jid, updates = {}) {
   const allowedKeys = [
     'name', 'role', 'level', 'exp', 'hp', 'max_hp', 'stamina', 'max_stamina',
     'atk', 'def', 'crit', 'gold', 'bank', 'active_pet', 'jail_until', 'wins', 'dungeon_clears',
-    'rebirth', 'garden_slots'
+    'rebirth', 'garden_slots', 'current_map', 'defeated_bosses'
   ]
   const sets = []
   const vals = []
@@ -356,15 +363,23 @@ export function getPlayerStats(jid) {
     activePetObj = stmtGetPet.get(canonical, player.active_pet) || null
   }
 
+  const currentMapId = WORLD_MAPS[player.current_map] ? player.current_map : 'desa_awal'
+  const mapInfo = WORLD_MAPS[currentMapId]
+  const defeatedBosses = parseDefeatedBosses(player.defeated_bosses)
+
   return {
     player: {
       ...player,
       rebirth,
       garden_slots: player.garden_slots || 2,
+      current_map: currentMapId,
+      defeatedBosses,
       hp: effectiveHp
     },
     classInfo: cls,
     baseClassInfo: baseCls,
+    mapInfo,
+    defeatedBosses,
     rebirth,
     rebirthEcoMult: 1 + (rebirth * 0.15),
     tools,
@@ -747,6 +762,29 @@ export function getLeaderboard(type = 'wealth', limit = 10) {
     ORDER BY (gold + bank) DESC, rebirth DESC, level DESC
     LIMIT ?
   `).all(limit)
+}
+
+export function parseDefeatedBosses(raw) {
+  if (Array.isArray(raw)) return raw
+  try {
+    const parsed = JSON.parse(raw || '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+export function markMapBossDefeated(jid, bossId) {
+  const canonical = resolveRpgJid(jid)
+  const player = getPlayer(canonical)
+  if (!player || !bossId) return { firstClear: false, defeatedBosses: [] }
+  const current = parseDefeatedBosses(player.defeated_bosses)
+  if (current.includes(bossId)) {
+    return { firstClear: false, defeatedBosses: current }
+  }
+  const updatedList = [...current, bossId]
+  updatePlayer(canonical, { defeated_bosses: JSON.stringify(updatedList) })
+  return { firstClear: true, defeatedBosses: updatedList }
 }
 
 export { db as rpgDb }

@@ -22,11 +22,11 @@ contoh penggunaan:
   onlyAdmin: true,
   typing: true,
 
-  async execute(m, { sock, args }) {
+  async execute(m, { client, args }) {
     const targets = extractTarget(m, args, { multiple: true })
     if (!targets.length) return m.reply(formatTargetUsage(m))
 
-    const creds = sock.getCredentials?.()
+    const creds = client.getCredentials?.()
     const botPn = creds?.meJid?.split(':')[0]?.split('@')[0]
     const botLid = creds?.meLid?.split(':')[0]?.split('@')[0]
 
@@ -40,7 +40,7 @@ contoh penggunaan:
     }
     if (!filtered.length) return
 
-    return executeParticipantAction(m, { sock }, {
+    return executeParticipantAction(m, { client }, {
       method: 'removeParticipants',
       action: 'remove',
       successTitle: 'Hmph! Orang-orang ini udah aku tendang keluar dari grup! 😤💨',

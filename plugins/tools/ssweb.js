@@ -4,7 +4,7 @@ export default {
     category: 'tools',
     description: 'Mengambil screenshot dari halaman web yang diberikan.',
 
-    async execute(m, { sock, args }) {
+    async execute(m, { client, args }) {
         const input = args[0]
         const device = args[1] || 'desktop'.toLocaleLowerCase() // Default device is 'desktop'
         const devices = ['desktop', 'tablet', 'phone']
@@ -58,7 +58,7 @@ export default {
 
             const imageBuffer = Buffer.from(await res.arrayBuffer())
 
-            await sock.message.send(m.chat, {
+            await client.message.send(m.chat, {
                 type: 'image',
                 media: imageBuffer,
                 caption: `Hmph! Nih hasil screenshot halaman web yang kamu minta, baka! 😤✨\n\n• URL: ${parsed.href}\n• Device: ${device}`
