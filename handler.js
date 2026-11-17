@@ -127,7 +127,7 @@ export function extractIdentityPair(key) {
   }
 }
 
-export function extractCommand(text) {
+export function extractCommand(text, isButtonReply = false) {
   if (!text) return { prefix: '', command: '' }
 
   const specialMatch = text.match(/^(=>|>|\$)\s*/)
@@ -135,21 +135,26 @@ export function extractCommand(text) {
     return { prefix: specialMatch[1], command: specialMatch[1] }
   }
 
-  const matchedPrefix = config.prefixes.find((p) => text.startsWith(p))
+  const configuredPrefixes = Array.isArray(config.prefixes) && config.prefixes.length
+    ? config.prefixes
+    : ['.']
+  const sortedPrefixes = [...configuredPrefixes].filter(Boolean).sort((a, b) => b.length - a.length)
+
+  const matchedPrefix =
+    sortedPrefixes.find((p) => text.startsWith(p)) ||
+    (isButtonReply && text.startsWith('.') ? '.' : null)
 
   if (matchedPrefix) {
     const command = text.slice(matchedPrefix.length).trim().split(/\s+/)[0]?.toLowerCase() || ''
     return { prefix: matchedPrefix, command }
   }
 
-  if (config.noprefix) {
-    const command = text.trim().split(/\s+/)[0]?.toLowerCase() || ''
-    return { prefix: '', command }
-  }
-
-  const firstWord = text.trim().split(/\s+/)[0]?.toLowerCase() || ''
-  if (global.plugins?.has(firstWord)) {
-    return { prefix: '', command: firstWord }
+  const allowNoPrefix = config.noprefix === true || String(config.noprefix).toLowerCase() === 'true'
+  if (allowNoPrefix) {
+    const firstWord = text.trim().split(/\s+/)[0]?.toLowerCase() || ''
+    if (global.plugins?.has(firstWord)) {
+      return { prefix: '', command: firstWord }
+    }
   }
 
   return { prefix: '', command: '' }
@@ -275,7 +280,8 @@ export function serializeMessage(event, client) {
     realMessage.extendedTextMessage?.contextInfo ??
     msgContent?.contextInfo ??
     event.message?.extendedTextMessage?.contextInfo
-  const { prefix, command } = extractCommand(text)
+  const isButtonReply = Boolean(extractSpecialText)
+  const { prefix, command } = extractCommand(text, isButtonReply)
 
   const rawTimestamp =
     event.timestampSeconds ??
@@ -325,7 +331,7 @@ export function serializeMessage(event, client) {
     timestampSeconds: timestamp,
 
     type: messageType,
-    isButtonReply: Boolean(extractSpecialText),
+    isButtonReply,
     text,
     body: text,
     isMedia: !!mime,

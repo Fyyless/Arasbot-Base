@@ -56,7 +56,9 @@ async function processCommand(m, client) {
     if (plugin.category === 'rpg') {
       try {
         const { Button } = await import('../lib/messageBuilder.js')
-        const fullCmd = `${m.prefix || '.'}${m.command}${args.length ? ' ' + args.join(' ') : ''}`
+        const allowNoPrefix = config.noprefix === true || String(config.noprefix).toLowerCase() === 'true'
+        const activePrefix = m.prefix || (allowNoPrefix ? '' : (config.prefixes?.[0] || '.'))
+        const fullCmd = `${activePrefix}${m.command}${args.length ? ' ' + args.join(' ') : ''}`
         const btn = new Button(client)
           .setTitle('⏳ Tunggu Sebentar')
           .setBody(`${cooldownMsg}\n\n⌨️ *Perintah Manual:* \`${fullCmd}\``)
@@ -93,7 +95,7 @@ async function processCommand(m, client) {
     }
   }
 
-  console.log(chalk.magenta(`[CMD] -> .${m.command} ${args.join(' ')}`.trim()))
+  console.log(chalk.magenta(`[CMD] -> ${m.prefix}${m.command} ${args.join(' ')}`.trim()))
 
   if (plugin.wait) {
     await m.reply(config.pesan.wait)
