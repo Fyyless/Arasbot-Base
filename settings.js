@@ -17,13 +17,17 @@ const NAME_OWNER = 'Les'
 const NOMOR_OWNER = '6282230763702' // Ganti dengan nomor WhatsApp kamu
 
 // Konfigurasi Koneksi Bot
-const CONNECTION_PAIRING = 'true' // Jika true, bot akan menggunakan pairing code untuk koneksi, jika false, bot akan menggunakan QR code untuk koneksi
+const CONNECTION_PAIRING = true // Jika true, bot akan menggunakan pairing code untuk koneksi, jika false, bot akan menggunakan QR code untuk koneksi
 const CUSTOM_PAIRING = 'DEVLESEX' // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
 const NO_PREFIX = true // Jika true, bot akan merespon semua pesan tanpa prefix, jika false, bot hanya merespon pesan dengan prefix yang ditentukan
 const PREFIX = ['.', '#', '!', '/'] // Prefix default untuk perintah bot (jika NO_PREFIX = false)
 
 const REPORT_ERROR = true // Jika true, bot akan mengirimkan laporan error ke nomor owner, jika false, bot tidak akan mengirimkan laporan error
 const CD_ANTISPAM = 3000 // Cooldown perintah bot (dalam milidetik), untuk mencegah spam command
+
+// Konfigurasi Sticker Pack
+const STICKER_PACKNAME = 'Arasbot' // Nama pack sticker default
+const STICKER_AUTHOR = 'Les' // Nama author sticker default
 
 // Konfigurasi Link Preview Card (Thumbnail & Metadata di pesan bot)
 const LINK_PREVIEW = true // Jika true, bot akan menampilkan link preview card di pesan bot, jika false, bot tidak akan menampilkan link preview card
@@ -70,14 +74,12 @@ export const settings = {
   cooldownMs: CD_ANTISPAM,
   reportErrorToOwner: REPORT_ERROR,
   sticker: {
-    packname: 'Arasbot',
-    author: 'Les'
+    packname: STICKER_PACKNAME,
+    author: STICKER_AUTHOR
   },
   usePairingCode: CONNECTION_PAIRING,
   customPairing: CUSTOM_PAIRING,
   botNumber: NOMOR_BOT,
-
-  // Template pesan respon (Persona Tsundere)
   pesan: {
     wait: pesan.tunggu,
     error: pesan.error,
