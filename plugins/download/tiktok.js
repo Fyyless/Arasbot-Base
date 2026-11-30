@@ -1,5 +1,7 @@
 // plugins/download/tiktok.js
 
+import { sendAlbum } from '../../lib/wrapper.js'
+
 export default {
   command: 'tiktok',
   alias: ['tt', 'ttdl', 'vt', 'tiktokslide'],
@@ -33,38 +35,72 @@ export default {
       const { type, title, author, duration, download_links, images, music_info } = data.result
 
       // 1. KASUS SLIDE FOTO TIKTOK
-      if (type === 'photo' && Array.isArray(images) && images.length > 0) {
-        await m.reply(`📸 Menemukan *${images.length} foto slide* TikTok. Mengirim foto... Tunggu sebentar ya! ✨`)
+      //   API kadang taruh gambar di `result.images`, kadang di `download_links.images`.
+      //   Deteksi dari array itu juga, bukan cuma dari `type === 'photo'`.
+      const imageSource = images ?? download_links?.images
+      const slideImages = (Array.isArray(imageSource) ? imageSource : [])
+        .map((item) => {
+          if (typeof item === 'string') return item
+          if (item && typeof item === 'object') {
+            return item.url || item.src || item.image || item.uri || item.href || null
+          }
+          return null
+        })
+        .filter((url) => typeof url === 'string' && /^https?:\/\//i.test(url))
+
+      const videoUrl = download_links?.hd_nowatermark || download_links?.nowatermark || download_links?.watermark
+      const slideType = /photo|image|slide|gambar/i.test(String(type || ''))
+      const isSlide = slideImages.length > 0 && (slideType || !videoUrl)
+
+      if (isSlide) {
+        await m.reply(`📸 Menemukan *${slideImages.length} foto slide* TikTok. Mengirim sebagai album... Tunggu sebentar ya! ✨`)
 
         const caption =
           `🎵 *TIKTOK PHOTO SLIDE*\n\n` +
           `📌 *Judul:* ${title || '-'}\n` +
           `👤 *Pembuat:* ${author?.nickname || author?.unique_id || '-'}\n` +
-          `🖼️ *Total Foto:* ${images.length}\n\n` +
+          `🖼️ *Total Foto:* ${slideImages.length}\n\n` +
           `_Unduhan selesai! Baka! 😤✨_`
 
-        for (let i = 0; i < images.length; i++) {
-          try {
-            const imgRes = await fetch(images[i], { signal: AbortSignal.timeout(20000) })
-            const imgBuffer = Buffer.from(await imgRes.arrayBuffer())
+        // WhatsApp membatasi jumlah media per album, kirim per batch.
+        const BATCH = 10
+        let albumOk = false
+        try {
+          for (let start = 0; start < slideImages.length; start += BATCH) {
+            const batch = slideImages.slice(start, start + BATCH)
+            await sendAlbum(client, m.chat, batch, {
+              caption: start === 0 ? caption : undefined,
+              quote: start === 0 ? m.raw : undefined
+            })
+          }
+          albumOk = true
+        } catch (err) {
+          console.error('[DOWNLOAD TIKTOK] album gagal, fallback kirim per foto:', err?.message || err)
+        }
 
-            await client.message.send(m.chat, {
-              type: 'image',
-              media: imgBuffer,
-              caption: i === 0 ? caption : undefined
-            }, { quote: i === 0 ? m.raw : undefined })
+        // Fallback kalau pack album ditolak WA: kirim foto satu per satu.
+        if (!albumOk) {
+          for (let i = 0; i < slideImages.length; i++) {
+            try {
+              const imgRes = await fetch(slideImages[i], { signal: AbortSignal.timeout(20000) })
+              const imgBuffer = Buffer.from(await imgRes.arrayBuffer())
 
-            // Jeda 500ms agar pengiriman slide mulus
-            if (images.length > 1) {
-              await new Promise((r) => setTimeout(r, 500))
-            }
-          } catch (_) {}
+              await client.message.send(m.chat, {
+                type: 'image',
+                media: imgBuffer,
+                caption: i === 0 ? caption : undefined
+              }, { quote: i === 0 ? m.raw : undefined })
+
+              if (slideImages.length > 1) {
+                await new Promise((r) => setTimeout(r, 500))
+              }
+            } catch (_) {}
+          }
         }
         return
       }
 
       // 2. KASUS VIDEO TIKTOK NO-WATERMARK
-      const videoUrl = download_links?.hd_nowatermark || download_links?.nowatermark || download_links?.watermark
       if (!videoUrl) {
         throw new Error('Link video unduhan tidak ditemukan dalam respon server.')
       }

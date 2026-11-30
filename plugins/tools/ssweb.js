@@ -1,6 +1,6 @@
 export default {
     command: 'ssweb',
-    alias: ['screenshotweb', 'ssweb'],
+    alias: ['screenshotweb'],
     category: 'tools',
     description: 'Mengambil screenshot dari halaman web yang diberikan.',
 

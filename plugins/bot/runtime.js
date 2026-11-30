@@ -432,8 +432,10 @@ export default {
 
     // 6. Response Latency
     const elapsed = Date.now() - startTime
-    const msgPing = m.messageTimestamp
-      ? Math.max(1, Math.round(Math.abs(Date.now() - (Number(m.messageTimestamp) * (Number(m.messageTimestamp) < 1e11 ? 1000 : 1)))))
+    // serializer tidak punya m.messageTimestamp; pakai m.timestampSeconds (detik Unix).
+    const ts = Number(m.timestampSeconds)
+    const msgPing = Number.isFinite(ts) && ts > 0
+      ? Math.max(1, Math.round(Math.abs(Date.now() - ts * 1000)))
       : elapsed
     const pingStr = `${msgPing} ms`
 

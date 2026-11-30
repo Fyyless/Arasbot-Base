@@ -1,13 +1,15 @@
 // src/createClient.js
 
 import fs from 'fs'
-import path from 'path'
 import { createStore, WaClient } from 'zapo-js'
 import { createSqliteStore } from '@zapo-js/store-sqlite'
 import { createMediaProcessor } from '@zapo-js/media-utils'
 import { installSelectiveGroupRelay } from '../lib/sendPrivateRelay.js'
 import { installMessageInterceptor } from '../lib/messageInterceptor.js'
 import crmstore from '../lib/crmstore.js'
+import { installViewOnceListener } from '../plugins/tools/rvo.js'
+import { installStcListener } from '../plugins/maker/stc.js'
+import { SESSION_DIR, SESSION_DB_PATH } from '../lib/paths.js'
 
 global.crmstore = crmstore
 
@@ -19,14 +21,12 @@ process.on('unhandledRejection', (reason) => {
   console.error('[UNHANDLED REJECTION]', reason)
 })
 
-const SESSION_DB_PATH = 'session/session.sqlite'
 const SESSION_ID = 'default'
 
 export function createClient() {
-  const sessionDir = path.dirname(SESSION_DB_PATH)
-  if (!fs.existsSync(sessionDir)) {
-    fs.mkdirSync(sessionDir, { recursive: true })
-    console.log(`[SESSION] Folder "${sessionDir}" dibuat otomatis.`)
+  if (!fs.existsSync(SESSION_DIR)) {
+    fs.mkdirSync(SESSION_DIR, { recursive: true })
+    console.log(`[SESSION] Folder "${SESSION_DIR}" dibuat otomatis.`)
   }
 
   const store = createStore({
@@ -76,6 +76,8 @@ export function createClient() {
   installSelectiveGroupRelay(client)
   installMessageInterceptor(client)
   crmstore.bind(client)
+  installViewOnceListener(client)
+  installStcListener(client)
 
   return client
 }

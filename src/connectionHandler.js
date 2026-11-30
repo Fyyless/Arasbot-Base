@@ -4,6 +4,7 @@ import qrcode from 'qrcode-terminal'
 import chalk from 'chalk'
 import readline from 'node:readline'
 import { config } from '../settings.js'
+import { markBotOnline, markBotOffline } from './messageHandler.js'
 
 const MAX_RECONNECT_ATTEMPTS = 10
 
@@ -84,9 +85,13 @@ export function connectionHandler(client) {
   client.on('connection', (event) => {
     if (event.status === 'open') {
       resetAttempts()
+      markBotOnline(client)
+      isPairingRequested = false
       console.log(chalk.bgGreen.black.bold('\n 🚀 [WA] BOT BERHASIL TERHUBUNG! \n'))
       return
     }
+
+    markBotOffline()
 
     if (event.isLogout) {
       console.log(chalk.bgRed.white.bold('\n ⚠️ [WA] Sesi bot telah di-logout dari HP. \n'))
@@ -110,7 +115,10 @@ export function connectionHandler(client) {
     }
   })
 
-  client.on('auth_pairing_required', () => {
+  client.on('auth_pairing_required', ({ forceManual } = {}) => {
+    // Setelah reconnect/QR habis, zapo bisa minta pairing manual lagi.
+    // Jangan diblokir oleh latch lama.
+    if (forceManual) isPairingRequested = false
     if (config.usePairingCode && !isPairingRequested) {
       isPairingRequested = true
       void requestPairing(client)

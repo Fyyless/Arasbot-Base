@@ -8,6 +8,15 @@ import {
   extractDeviceId
 } from '../../lib/captcha.js'
 
+// quoted tidak punya .raw — bangun referensi quote dari key/message-nya.
+function quoteRef(targetMsg, m) {
+  if (targetMsg?.raw) return targetMsg.raw
+  if (targetMsg?.key?.id) {
+    return { key: targetMsg.key, message: targetMsg.rawMessage }
+  }
+  return m.raw || targetMsg
+}
+
 export default {
   command: 'isbot',
   alias: ['cekbot', 'botcheck'],
@@ -46,11 +55,14 @@ export default {
 
     if (m.isGroup && targetSender) {
       // Cek apakah target adalah admin di grup atau owner
-      const isTargetAdmin = m.participants?.some(
-        (p) =>
-          (p.id === targetSender || p.jid === targetSender) &&
-          (p.admin === 'admin' || p.admin === 'superadmin')
-      )
+      const targetNum = String(targetSender).split('@')[0]
+      const isTargetAdmin = m.participants?.some((p) => {
+        const ids = [p.jid, p.lid, p.lidJid, p.phoneNumber, p.phoneJid].filter(Boolean)
+        const same = ids.some(
+          (id) => id === targetSender || String(id).split('@')[0] === targetNum
+        )
+        return same && !!(p.isAdmin || p.isSuperAdmin)
+      })
 
       if (isTargetAdmin) {
         return m.reply(
@@ -66,7 +78,7 @@ export default {
         sender: targetSender,
         mention: targetMention,
         indicators: result.indikator,
-        quote: targetMsg?.raw || m.raw || targetMsg,
+        quote: quoteRef(targetMsg, m),
         deviceId: targetDeviceId
       })
     } else {
@@ -88,7 +100,7 @@ export default {
           media: captchaBuf,
           caption: captchaCaption
         }, {
-          quote: targetMsg?.raw || m.raw || targetMsg,
+          quote: quoteRef(targetMsg, m),
           mentions
         })
       }

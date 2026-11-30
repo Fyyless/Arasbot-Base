@@ -285,8 +285,9 @@ export function serializeMessage(event, client) {
 
   const rawTimestamp =
     event.timestampSeconds ??
-    event.messageTimestamp ??
-    event.raw?.messageTimestamp
+    event.rawNode?.attrs?.t ??
+    event.raw?.rawNode?.attrs?.t ??
+    event.messageTimestamp
   const messageTimestamp =
     typeof rawTimestamp === 'object' && rawTimestamp !== null
       ? Number(rawTimestamp.low ?? rawTimestamp)

@@ -43,8 +43,9 @@ export default {
       let avatarUrl = 'https://files.catbox.moe/nwvkbt.png'
       try {
         const cleanTarget = targetSender.replace(/:\d+@/, '@')
-        const pp = await client.profile?.getPictureUrl?.(cleanTarget).catch(() => null)
-        if (pp) avatarUrl = pp
+        // 1.12: getPictureUrl sudah tidak ada -> pakai getProfilePicture.
+        const pp = await client.profile?.getProfilePicture?.(cleanTarget).catch(() => null)
+        if (pp?.url) avatarUrl = pp.url
       } catch {}
 
       const apiUrl =

@@ -123,7 +123,7 @@ export async function handleGroupParticipant(event, client) {
 
   const rawParticipants = event?.participants || []
   const targets = rawParticipants.filter((p) => {
-    const rawId = typeof p === 'string' ? p : p?.jid || p?.id || p?.phoneJid || ''
+    const rawId = typeof p === 'string' ? p : p?.jid || p?.lidJid || p?.phoneJid || ''
     const num = rawId.split(':')[0].split('@')[0]
     return num && num !== botPn && num !== botLid
   })

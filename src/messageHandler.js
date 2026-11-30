@@ -12,12 +12,27 @@ import { config } from '../settings.js'
 import { isGroupFeatureEnabled } from '../db/group.js'
 import { getGroupMetadata, getCachedGroupMetadata } from '../db/groupCache.js'
 import { handleGroupMessage } from './groupHandler.js'
+import { capture as captureViewOnce } from '../lib/viewOnceCache.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PLUGINS_DIR = path.join(__dirname, '..', 'plugins')
 
 const handledCommandIds = new Set()
 const MAX_HANDLED_COMMANDS = 1000
+
+// Waktu terakhir bot terhubung ke WA. Dipakai buat membuang pesan yang
+// dikirim sebelum bot nyala (offline queue), walaupun event.offline nggak ada.
+// null = belum pernah connected / sedang putus -> semua pesan dibuang dulu.
+let onlineSince = null
+export function markBotOnline(client) {
+  const skew = Number(client?.getClockSkewMs?.()) || 0
+  onlineSince = Math.floor((Date.now() + skew) / 1000)
+  console.log(`[MESSAGE] bot online sejak (server time): ${onlineSince}`)
+}
+export function markBotOffline() {
+  onlineSince = null
+  console.log('[MESSAGE] bot offline, pesan masuk diabaikan sampai connected')
+}
 
 function claimCommand(id) {
   if (!id || handledCommandIds.has(id)) return false
@@ -128,26 +143,64 @@ export async function messageHandler(client) {
   global.plugins = loadedPlugins
   watchPlugins(PLUGINS_DIR)
 
+  console.log(`[MESSAGE] maxMessageAge = ${config.maxMessageAge} (0 = buang pesan offline)`)
+
   client.on('message', async (event) => {
-    // 1. Filter Pesan Usang / Basi (Maksimal 1 Jam / 3600 Detik)
-    // Mencegah bot membalas tumpukan pesan lama dari offline queue saat baru dinyalakan setelah offline berhari-hari.
-    const MAX_MESSAGE_AGE = 3600 // 1 Jam
+    // Simpan media view-once ke memory SEBELUM filter offline.
+    // Ini cuma cache (tidak membalas pesan), jadi aman walaupun pesan nanti dibuang.
+    captureViewOnce(client, event)
+
+    // 1. maxMessageAge = 0 -> buang semua pesan dari offline queue
+    //    (pesan yang dikirim saat bot mati, dating saat bot baru nyala).
+    const configuredAge = Number(config.maxMessageAge)
+    const MAX_MESSAGE_AGE = Number.isFinite(configuredAge) ? configuredAge : 0
+
+    const skewMs = Number(client?.getClockSkewMs?.()) || 0
+    const serverNow = Math.floor((Date.now() + skewMs) / 1000)
+
+    if (MAX_MESSAGE_AGE === 0 && event.offline === true) return
+
+    // Waktu kirim asli stanza: event.timestampSeconds, atau baca attr `t` langsung dari raw node.
     const rawTimestamp =
       event.timestampSeconds ??
       event.messageTimestamp ??
-      event.raw?.messageTimestamp
+      event.rawNode?.attrs?.t ??
+      event.raw?.rawNode?.attrs?.t
 
     const messageTimestamp =
       typeof rawTimestamp === 'object' && rawTimestamp !== null
         ? Number(rawTimestamp.low ?? rawTimestamp)
         : Number(rawTimestamp)
 
-    if (Number.isFinite(messageTimestamp) && messageTimestamp > 0) {
-      const now = Math.floor(Date.now() / 1000)
-      if (now - messageTimestamp > MAX_MESSAGE_AGE) {
-        // Langsung lewati: tidak diproses, tidak disimpan, tidak dibalas (hemat RAM & cegah spam)
+    const now = Math.floor(Date.now() / 1000)
+    const hasTimestamp = Number.isFinite(messageTimestamp) && messageTimestamp > 0
+
+    if (MAX_MESSAGE_AGE === 0) {
+      // 0 = buang semua pesan yang dikirim sebelum bot terhubung.
+      // event.offline sering nggak diset oleh WA, jadi andalkan status connect
+      // + timestamp server.
+      const drop = (reason) => {
+        console.log(
+          `[MESSAGE] buang offline (${reason}) id=${event.key?.id ?? '-'} ` +
+          `t=${hasTimestamp ? messageTimestamp : '-'} onlineSince=${onlineSince ?? 'null'}`
+        )
         return
       }
+      if (event.offline === true) return drop('event.offline')
+      if (onlineSince === null) return drop('belum/habis connected')
+      // Tanpa timestamp tidak bisa dibuktikan fresh -> buang juga.
+      if (!hasTimestamp) return drop('tanpa timestamp')
+      // Pakai waktu server (sudah dikoreksi skew), bukan waktu lokal VPS.
+      if (
+        messageTimestamp < onlineSince - 2 ||
+        serverNow - messageTimestamp > 15
+      ) return drop('timestamp sebelum connect')
+    } else if (hasTimestamp) {
+      if (now - messageTimestamp > MAX_MESSAGE_AGE) {
+        return
+      }
+    } else if (event.offline === true) {
+      return
     }
 
     // Simpan relasi LID <-> Nomor HP kontak secara otomatis

@@ -10,11 +10,13 @@ import {
 import { handleGroupParticipant } from './groupParticipant.js'
 
 const PARTICIPANT_ACTIONS = new Set(['add', 'remove', 'promote', 'demote'])
+// Nilai harus sesuai WaGroupEventAction di zapo-js 1.12.
+// 'group_code'/'group_description' bukan action valid sejak 1.11.
 const GROUP_METADATA_EVENTS_NEEDING_REFRESH = new Set([
   'subject',
-  'photo',
-  'group_code',
-  'group_description'
+  'description',
+  'invite',
+  'revoke_invite'
 ])
 
 function patchParticipants(jid, action, participants) {

@@ -128,7 +128,7 @@ Contoh:
 			return m.reply(usage);
 		}
 
-		chatId = m.quoted.chat || m.chat;
+		chatId = m.quoted?.key?.remoteJid || m.chat;
 		targetId = m.quoted.id;
 
 		const sources = [
@@ -1266,7 +1266,7 @@ function getTimestampFromMessage(message) {
 }
 
 function getReferenceMessage(m, crmstore) {
-	const chat = m.quoted?.chat || m.chat;
+	const chat = m.quoted?.key?.remoteJid || m.chat;
 	const messageId = m.quoted?.id;
 
 	if (messageId) {
