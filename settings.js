@@ -23,8 +23,19 @@ const CUSTOM_PAIRING = 'DEVLESEX' // 8 karakter alfanumerik (tanpa I, O, U, 0) a
 const NO_PREFIX = true // Jika true, bot akan merespon semua pesan tanpa prefix, jika false, bot hanya merespon pesan dengan prefix yang ditentukan
 const PREFIX = ['.', '#', '!', '/'] // Prefix default untuk perintah bot (jika NO_PREFIX = false)
 
+const APIKEY = 'arasbot'
 const REPORT_ERROR = true // Jika true, bot akan mengirimkan laporan error ke nomor owner, jika false, bot tidak akan mengirimkan laporan error
 const CD_ANTISPAM = 3000 // Cooldown perintah bot (dalam milidetik), untuk mencegah spam command
+
+// Konfigurasi Group Call (VoIP)
+// Butuh @zapo-js/voip >= 1.4.0 + @roamhq/wrtc + libmlow-wasm-fork
+const VOIP = {
+  enabled: true,             // false = plugin VoIP tidak dipasang
+  autoAnswer: false,         // jawab otomatis group call
+  allowlistGroups: [],       // [] = semua grup; isi groupJid untuk batasi autoAnswer
+  maxDurationSec: 300,       // auto-leave setelah durasi ini (0 = tanpa batas)
+  recordInbound: false       // rekam audio grup jadi WAV
+}
 
 // Konfigurasi Sticker Pack
 const STICKER_PACKNAME = 'Arasbot' // Nama pack sticker default
@@ -113,7 +124,9 @@ export const settings = {
     jid: ID_NEWSLETTER,
     name: NAME_NEWSLETTER,
     serverMessageId: 1
-  }
+  },
+  voip: VOIP,
+  apikey: APIKEY
 }
 
 export const config = settings
