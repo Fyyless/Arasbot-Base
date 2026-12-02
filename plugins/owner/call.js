@@ -223,7 +223,7 @@ export default {
         )
       }
 
-      const limit = parseTop(args) || MAX_GROUP_PARTICIPANTS
+      const limit = parseTop(args) ?? MAX_GROUP_PARTICIPANTS
       const query = extractSongQuery(args)
 
       let track = null
@@ -255,10 +255,11 @@ export default {
       ]
       if (track) {
         lines.push(`Lagu: ${track.title}${track.author ? ` — ${track.author}` : ''}`)
+        lines.push('Audio otomatis diputar begitu ada yang join call.')
       } else if (audioFile) {
         lines.push('Audio: voice note diputar setelah call aktif')
       }
-      lines.push('', 'Keluar: `.call leave`', 'Status: `.call status`')
+      lines.push('', 'Join call dulu biar dengar suara bot.', 'Keluar: `.call leave`', 'Status: `.call status`')
 
       return m.reply(lines.join('\n'))
     } catch (err) {
