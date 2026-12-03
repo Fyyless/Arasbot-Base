@@ -24,6 +24,14 @@ const MAX_HANDLED_COMMANDS = 1000
 // dikirim sebelum bot nyala (offline queue), walaupun event.offline nggak ada.
 // null = belum pernah connected / sedang putus -> semua pesan dibuang dulu.
 let onlineSince = null
+
+// True selama WA masih mem-flush antrean offline (event `offline_resume`
+// berstatus `resuming`). Ini sinyal paling andal: `event.offline` sering nggak
+// diset, dan timestamp kadang lolos dari filter. Selama true, semua pesan
+// dibuang tanpa melihat timestamp.
+let offlineResumeActive = false
+let offlineResumeTotal = 0
+
 export function markBotOnline(client) {
   const skew = Number(client?.getClockSkewMs?.()) || 0
   onlineSince = Math.floor((Date.now() + skew) / 1000)
@@ -31,7 +39,26 @@ export function markBotOnline(client) {
 }
 export function markBotOffline() {
   onlineSince = null
+  offlineResumeActive = false
   console.log('[MESSAGE] bot offline, pesan masuk diabaikan sampai connected')
+}
+export function markOfflineResume(event) {
+  if (!event) return
+  if (event.status === 'resuming') {
+    if (!offlineResumeActive) {
+      offlineResumeActive = true
+      offlineResumeTotal = Number(event.totalStanzas) || 0
+      console.log(`[MESSAGE] offline resume mulai (${offlineResumeTotal} stanza) - pesan ditahan`)
+    }
+    return
+  }
+  if (event.status === 'complete' && offlineResumeActive) {
+    offlineResumeActive = false
+    const left = Number(event.remainingStanzas) || 0
+    console.log(
+      `[MESSAGE] offline resume selesai (sisa ${left}, forced=${Boolean(event.forced)})`
+    )
+  }
 }
 
 function claimCommand(id) {
@@ -187,6 +214,7 @@ export async function messageHandler(client) {
         return
       }
       if (event.offline === true) return drop('event.offline')
+      if (offlineResumeActive) return drop('offline resume')
       if (onlineSince === null) return drop('belum/habis connected')
       // Tanpa timestamp tidak bisa dibuktikan fresh -> buang juga.
       if (!hasTimestamp) return drop('tanpa timestamp')

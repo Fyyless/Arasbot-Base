@@ -4,7 +4,7 @@ import qrcode from 'qrcode-terminal'
 import chalk from 'chalk'
 import readline from 'node:readline'
 import { config } from '../settings.js'
-import { markBotOnline, markBotOffline } from './messageHandler.js'
+import { markBotOnline, markBotOffline, markOfflineResume } from './messageHandler.js'
 
 const MAX_RECONNECT_ATTEMPTS = 10
 
@@ -81,6 +81,10 @@ function createReconnector(client) {
 export function connectionHandler(client) {
   const { reconnect, resetAttempts } = createReconnector(client)
   let isPairingRequested = false
+
+  // WA flush antrean offline setelah reconnect. Dipakai buat menahan semua
+  // pesan selama catch-up, karena `event.offline` sering nggak diset.
+  client.on('offline_resume', (event) => markOfflineResume(event))
 
   client.on('connection', (event) => {
     if (event.status === 'open') {
