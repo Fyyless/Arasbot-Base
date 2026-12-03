@@ -1,6 +1,10 @@
 // plugins/maker/bratvid.js
 
 import { convertToSticker } from '../../lib/exif.js'
+import { config } from '../../settings.js'
+
+const API_BASE = 'https://api.arasbot.my.id'
+const API_KEY = process.env.ARASBOT_API_KEY || config.apikey || 'arasbot'
 
 export default {
   command: 'bratvid',
@@ -23,16 +27,27 @@ export default {
     }
 
     try {
-      const apiUrl = `https://api.arasbot.my.id/api/maker/bratvid?text=${encodeURIComponent(text)}&format=gif&raw=true`
-      const res = await fetch(apiUrl, {
-        signal: AbortSignal.timeout(30000)
+      const apiUrl =
+        `${API_BASE}/api/v1/maker/bratvid` +
+        `?apikey=${encodeURIComponent(API_KEY)}&text=${encodeURIComponent(text)}&format=gif`
+
+      const apiRes = await fetch(apiUrl, {
+        signal: AbortSignal.timeout(30000),
+        headers: { accept: 'application/json' }
       })
 
-      if (!res.ok) {
-        throw new Error(`API error: ${res.status} ${res.statusText}`)
+      if (!apiRes.ok) {
+        throw new Error(`API error: ${apiRes.status} ${apiRes.statusText}`)
       }
 
-      const gifBuffer = Buffer.from(await res.arrayBuffer())
+      const data = await apiRes.json()
+      const mediaUrl = data?.result?.url
+      if (!mediaUrl) throw new Error('API tidak mengembalikan URL media.')
+
+      const gifRes = await fetch(mediaUrl, { signal: AbortSignal.timeout(30000) })
+      if (!gifRes.ok) throw new Error(`Gagal unduh media: ${gifRes.status}`)
+
+      const gifBuffer = Buffer.from(await gifRes.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(gifBuffer)
 

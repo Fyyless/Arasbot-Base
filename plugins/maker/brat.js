@@ -1,6 +1,10 @@
 // plugins/maker/brat.js
 
 import { convertToSticker } from '../../lib/exif.js'
+import { config } from '../../settings.js'
+
+const API_BASE = 'https://api.arasbot.my.id'
+const API_KEY = process.env.ARASBOT_API_KEY || config.apikey || 'arasbot'
 
 export default {
   command: 'brat',
@@ -23,16 +27,27 @@ export default {
     }
 
     try {
-      const apiUrl = `https://api.arasbot.my.id/api/maker/brat?text=${encodeURIComponent(text)}&raw=true`
-      const res = await fetch(apiUrl, {
-        signal: AbortSignal.timeout(20000)
+      const apiUrl =
+        `${API_BASE}/api/v1/maker/brat` +
+        `?apikey=${encodeURIComponent(API_KEY)}&text=${encodeURIComponent(text)}`
+
+      const apiRes = await fetch(apiUrl, {
+        signal: AbortSignal.timeout(20000),
+        headers: { accept: 'application/json' }
       })
 
-      if (!res.ok) {
-        throw new Error(`API error: ${res.status} ${res.statusText}`)
+      if (!apiRes.ok) {
+        throw new Error(`API error: ${apiRes.status} ${apiRes.statusText}`)
       }
 
-      const imageBuffer = Buffer.from(await res.arrayBuffer())
+      const data = await apiRes.json()
+      const imageUrl = data?.result?.url
+      if (!imageUrl) throw new Error('API tidak mengembalikan URL gambar.')
+
+      const imgRes = await fetch(imageUrl, { signal: AbortSignal.timeout(20000) })
+      if (!imgRes.ok) throw new Error(`Gagal unduh gambar: ${imgRes.status}`)
+
+      const imageBuffer = Buffer.from(await imgRes.arrayBuffer())
 
       const { buffer: stickerBuffer, isAnimated } = await convertToSticker(imageBuffer)
 
