@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="140" align="middle">
-  &nbsp;&nbsp;<img src="https://api.iconify.design/lucide/x.svg?color=%238b949e&height=80" alt="x" height="80" align="middle">&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="140" align="middle">
+  <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" width="17%" align="middle">
+  &nbsp;&nbsp;<img src="https://api.iconify.design/lucide/x.svg?color=%238b949e&height=140" alt="x" width="9%" align="middle">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" width="17%" align="middle">
 </div>
 
 <h1 align="center">Arasbot Base</h1>
