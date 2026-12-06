@@ -9,10 +9,7 @@ import { checkCooldown } from '../lib/cooldown.js'
 import { reportError } from '../lib/errorReporter.js'
 import { saveOrUpdateContact } from '../db/contacts.js'
 import { config } from '../settings.js'
-import { isGroupFeatureEnabled } from '../db/group.js'
 import { getGroupMetadata, getCachedGroupMetadata } from '../db/groupCache.js'
-import { handleGroupMessage } from './groupHandler.js'
-import { capture as captureViewOnce } from '../lib/viewOnceCache.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PLUGINS_DIR = path.join(__dirname, '..', 'plugins')
@@ -35,12 +32,10 @@ let offlineResumeTotal = 0
 export function markBotOnline(client) {
   const skew = Number(client?.getClockSkewMs?.()) || 0
   onlineSince = Math.floor((Date.now() + skew) / 1000)
-  console.log(`[MESSAGE] bot online sejak (server time): ${onlineSince}`)
 }
 export function markBotOffline() {
   onlineSince = null
   offlineResumeActive = false
-  console.log('[MESSAGE] bot offline, pesan masuk diabaikan sampai connected')
 }
 export function markOfflineResume(event) {
   if (!event) return
@@ -48,16 +43,11 @@ export function markOfflineResume(event) {
     if (!offlineResumeActive) {
       offlineResumeActive = true
       offlineResumeTotal = Number(event.totalStanzas) || 0
-      console.log(`[MESSAGE] offline resume mulai (${offlineResumeTotal} stanza) - pesan ditahan`)
     }
     return
   }
   if (event.status === 'complete' && offlineResumeActive) {
     offlineResumeActive = false
-    const left = Number(event.remainingStanzas) || 0
-    console.log(
-      `[MESSAGE] offline resume selesai (sisa ${left}, forced=${Boolean(event.forced)})`
-    )
   }
 }
 
@@ -95,21 +85,6 @@ async function processCommand(m, client) {
     const cooldownTemplate = config.pesan.cooldown || 'Tolong jangan spam ya! Tunggu %s detik lagi... ⏳'
     const cooldownMsg = cooldownTemplate.replace('%s', seconds)
 
-    if (plugin.category === 'rpg') {
-      try {
-        const { Button } = await import('../lib/messageBuilder.js')
-        const allowNoPrefix = config.noprefix === true || String(config.noprefix).toLowerCase() === 'true'
-        const activePrefix = m.prefix || (allowNoPrefix ? '' : (config.prefixes?.[0] || '.'))
-        const fullCmd = `${activePrefix}${m.command}${args.length ? ' ' + args.join(' ') : ''}`
-        const btn = new Button(client)
-          .setTitle('⏳ Tunggu Sebentar')
-          .setBody(`${cooldownMsg}\n\n⌨️ *Perintah Manual:* \`${fullCmd}\``)
-          .setFooter(`Ketik: ${fullCmd}`)
-          .addReply('🔄 Coba Lagi', fullCmd, { icon: 'REVIEW' })
-        return btn.send(m.chat, { quoted: m.raw })
-      } catch {}
-    }
-
     return m.reply(cooldownMsg)
   }
 
@@ -124,10 +99,6 @@ async function processCommand(m, client) {
     }
 
     // Fitur OnlyAdmin grup: hanya admin grup & owner yang bisa eksekusi command bot
-    if (isGroupFeatureEnabled(m.chat, 'onlyadmin') && !m.isAdmin && !m.isOwner) {
-      return
-    }
-
     if ((plugin.onlyAdmin || plugin.adminOnly) && !m.isAdmin && !m.isOwner) {
       return m.reply(config.pesan.adminOnly)
     }
@@ -170,13 +141,7 @@ export async function messageHandler(client) {
   global.plugins = loadedPlugins
   watchPlugins(PLUGINS_DIR)
 
-  console.log(`[MESSAGE] maxMessageAge = ${config.maxMessageAge} (0 = buang pesan offline)`)
-
   client.on('message', async (event) => {
-    // Simpan media view-once ke memory SEBELUM filter offline.
-    // Ini cuma cache (tidak membalas pesan), jadi aman walaupun pesan nanti dibuang.
-    captureViewOnce(client, event)
-
     // 1. maxMessageAge = 0 -> buang semua pesan dari offline queue
     //    (pesan yang dikirim saat bot mati, dating saat bot baru nyala).
     const configuredAge = Number(config.maxMessageAge)
@@ -206,13 +171,7 @@ export async function messageHandler(client) {
       // 0 = buang semua pesan yang dikirim sebelum bot terhubung.
       // event.offline sering nggak diset oleh WA, jadi andalkan status connect
       // + timestamp server.
-      const drop = (reason) => {
-        console.log(
-          `[MESSAGE] buang offline (${reason}) id=${event.key?.id ?? '-'} ` +
-          `t=${hasTimestamp ? messageTimestamp : '-'} onlineSince=${onlineSince ?? 'null'}`
-        )
-        return
-      }
+      const drop = () => {}
       if (event.offline === true) return drop('event.offline')
       if (offlineResumeActive) return drop('offline resume')
       if (onlineSince === null) return drop('belum/habis connected')
@@ -244,12 +203,6 @@ export async function messageHandler(client) {
 
     if (m.isGroup) {
       getGroupMetadata(m.chat, client).catch(() => {})
-
-      const isViolated = await handleGroupMessage(m, client).catch((err) => {
-        console.error(chalk.red('[GROUP HANDLER] Error:'), err?.message || err)
-        return false
-      })
-      if (isViolated) return
     }
 
     if (m.command && claimCommand(m.id)) {

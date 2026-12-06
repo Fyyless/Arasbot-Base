@@ -7,7 +7,6 @@ import {
   invalidateGroupMetadata,
   getGroupMetadata
 } from '../db/groupCache.js'
-import { handleGroupParticipant } from './groupParticipant.js'
 
 const PARTICIPANT_ACTIONS = new Set(['add', 'remove', 'promote', 'demote'])
 // Nilai harus sesuai WaGroupEventAction di zapo-js 1.12.
@@ -82,13 +81,6 @@ export function groupEventHandler(client) {
       const patched = patchParticipants(jid, action, participants)
       if (patched) {
         console.log(chalk.blue(`[GROUP CACHE] Update peserta (${action}) di ${jid}`))
-      }
-
-      // Jalankan handler Welcome / Left jika ada member masuk atau keluar
-      if (action === 'add' || action === 'remove') {
-        handleGroupParticipant(event, client).catch((err) => {
-          console.error(chalk.red('[GROUP PARTICIPANT] Error:'), err?.message || err)
-        })
       }
 
       if (patched) return

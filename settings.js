@@ -12,7 +12,7 @@
 
 // Informasi Bot & Owner
 const NAME_BOT = 'Arasbot'
-const NOMOR_BOT = '6282359613490' // Ganti dengan nomor WhatsApp bot kamu
+const NOMOR_BOT = '6285124961927' // Ganti dengan nomor WhatsApp bot kamu
 const NAME_OWNER = 'Les'
 const NOMOR_OWNER = '6282230763702' // Ganti dengan nomor WhatsApp kamu
 
@@ -23,19 +23,8 @@ const CUSTOM_PAIRING = 'DEVLESEX' // 8 karakter alfanumerik (tanpa I, O, U, 0) a
 const NO_PREFIX = true // Jika true, bot akan merespon semua pesan tanpa prefix, jika false, bot hanya merespon pesan dengan prefix yang ditentukan
 const PREFIX = ['.', '#', '!', '/'] // Prefix default untuk perintah bot (jika NO_PREFIX = false)
 
-const APIKEY = 'arasbot'
 const REPORT_ERROR = true // Jika true, bot akan mengirimkan laporan error ke nomor owner, jika false, bot tidak akan mengirimkan laporan error
 const CD_ANTISPAM = 3000 // Cooldown perintah bot (dalam milidetik), untuk mencegah spam command
-
-// Konfigurasi Group Call (VoIP)
-// Butuh @zapo-js/voip >= 1.4.0 + @roamhq/wrtc + libmlow-wasm-fork
-const VOIP = {
-  enabled: true,             // false = plugin VoIP tidak dipasang
-  autoAnswer: false,         // jawab otomatis group call
-  allowlistGroups: [],       // [] = semua grup; isi groupJid untuk batasi autoAnswer
-  maxDurationSec: 300,       // auto-leave setelah durasi ini (0 = tanpa batas)
-  recordInbound: false       // rekam audio grup jadi WAV
-}
 
 // Konfigurasi Sticker Pack
 const STICKER_PACKNAME = 'Arasbot' // Nama pack sticker default
@@ -52,16 +41,6 @@ const DESCRIPTION_PREVIEW = 'Rest Api Public' // Deskripsi untuk link preview ca
 const FORWARD_NEWSLETTER = true // Jika true, bot akan meneruskan pesan newsletter ke saluran WhatsApp, jika false, bot tidak akan meneruskan pesan newsletter
 const ID_NEWSLETTER = '120363413765811343@newsletter' // ID saluran WhatsApp untuk newsletter
 const NAME_NEWSLETTER = '- Arasbot | LeseX' // Nama saluran WhatsApp untuk newsletter
-
-// Konfigurasi Media Default untuk Welcome & Left
-// Jika ingin menggunakan media lokal, gunakan path file lokal (misal: './media/welcome.jpg')
-// Jika ingin menggunakan media dari URL, gunakan URL media (misal: 'https://example.com/welcome.jpg')
-const WELCOME_IMG = 'https://placehold.co/1280x720/png?text=Selamat+Datang' // Ganti dengan URL atau path file lokal untuk welcome image
-const WELCOME_VID = 'https://files.catbox.moe/3mnf01.mp4' // Ganti dengan URL atau path file lokal untuk welcome video
-const WELCOME_AUDIO = 'https://files.catbox.moe/r72kkk.mp3' // Ganti dengan URL atau path file lokal untuk welcome audio
-const LEFT_IMG = 'https://placehold.co/1280x720/png?text=Sampai+Jumpa' // Ganti dengan URL atau path file lokal untuk left image
-const LEFT_VID = 'https://files.catbox.moe/ho0pk0.mp4' // Ganti dengan URL atau path file lokal untuk left video
-const LEFT_AUDIO = 'https://files.catbox.moe/yz8z9a.mp3' // Ganti dengan URL atau path file lokal untuk left audio
 
 // Konfigurasi Template Pesan Respon
 const pesan = {
@@ -104,14 +83,6 @@ export const settings = {
     adminOnly: pesan.hanya_admin,
     botAdmin: pesan.botAdmin
   },
-  welcomeLeft: {
-    welcomeimg: WELCOME_IMG,
-    welcomevid: WELCOME_VID,
-    welcomeaudio: WELCOME_AUDIO,
-    leftimg: LEFT_IMG,
-    leftvid: LEFT_VID,
-    leftaudio: LEFT_AUDIO
-  },
   linkPreview: {
     enabled: LINK_PREVIEW,
     thumbUrl: TUMBHNAIL_PREVIEW,
@@ -124,9 +95,7 @@ export const settings = {
     jid: ID_NEWSLETTER,
     name: NAME_NEWSLETTER,
     serverMessageId: 1
-  },
-  voip: VOIP,
-  apikey: APIKEY
+  }
 }
 
 export const config = settings

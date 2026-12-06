@@ -15,7 +15,6 @@ session/
 *.db-journal
 
 # Temporary & Cache
-.scratch/
 tmp/
 temp/
 store/audio/
@@ -23,16 +22,6 @@ store/audio/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-
-# API Keys (JANGAN sampai ke-upload!)
-tokenharbor.keys.txt
-*.keys.txt
-.env
-.env.*
-
-# Fitur AI (jangan ikut ke-upload)
-lib/aiAgent.js
-plugins/owner/ai.js
 
 # OS Files
 .DS_Store

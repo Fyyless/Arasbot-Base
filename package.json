@@ -5,21 +5,17 @@
   "description": "Base WhatsApp Bot Zapo-JS Minimalis",
   "main": "index.js",
   "scripts": {
-    "start": "node --expose-gc index.js",
-    "postinstall": "node patch.js"
+    "start": "node --expose-gc index.js"
   },
   "dependencies": {
     "@ffmpeg-installer/ffmpeg": "latest",
-    "@roamhq/wrtc": "latest",
     "@zapo-js/media-utils": "latest",
     "@zapo-js/native": "latest",
     "@zapo-js/store-sqlite": "latest",
-    "@zapo-js/voip": "latest",
     "better-sqlite3": "latest",
     "chalk": "latest",
     "file-type": "latest",
     "fluent-ffmpeg": "latest",
-    "libmlow-wasm-fork": "latest",
     "qrcode-terminal": "latest",
     "sharp": "latest",
     "undici": "latest",
