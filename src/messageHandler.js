@@ -29,13 +29,20 @@ let onlineSince = null
 let offlineResumeActive = false
 let offlineResumeTotal = 0
 
+// Grace window: selama X ms setelah connect, buang SEMUA pesan (buang flush
+// backlog offline tanpa gantung ke timestamp/event.offline yang gak reliable).
+const OFFLINE_SETTLE_MS = Math.max(0, Number(config.offlineSettleMs) || 0)
+let settleUntilMs = 0
+
 export function markBotOnline(client) {
   const skew = Number(client?.getClockSkewMs?.()) || 0
   onlineSince = Math.floor((Date.now() + skew) / 1000)
+  settleUntilMs = OFFLINE_SETTLE_MS > 0 ? Date.now() + OFFLINE_SETTLE_MS : 0
 }
 export function markBotOffline() {
   onlineSince = null
   offlineResumeActive = false
+  settleUntilMs = 0
 }
 export function markOfflineResume(event) {
   if (!event) return
@@ -172,6 +179,7 @@ export async function messageHandler(client) {
       // event.offline sering nggak diset oleh WA, jadi andalkan status connect
       // + timestamp server.
       const drop = () => {}
+      if (Date.now() < settleUntilMs) return drop('settle window')
       if (event.offline === true) return drop('event.offline')
       if (offlineResumeActive) return drop('offline resume')
       if (onlineSince === null) return drop('belum/habis connected')
