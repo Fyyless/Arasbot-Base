@@ -1,6 +1,6 @@
 <div align="center">
   <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="140">
-  &nbsp;&nbsp;<img src="https://api.iconify.design/lucide/x.svg?color=%238b949e&height=140" alt="x" height="140" align="absmiddle">&nbsp;&nbsp;
+  &nbsp;&nbsp;<img src="https://api.iconify.design/lucide/x.svg?color=%238b949e&height=140" alt="x" height="140">&nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="140">
 </div>
 
