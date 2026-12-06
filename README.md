@@ -1,10 +1,18 @@
-# Arasbot Base
+<div align="center">
+  <img src="assets/arasbot.png" alt="Arasbot" height="88" />
+  &nbsp;&nbsp;&nbsp;×&nbsp;&nbsp;&nbsp;
+  <img src="assets/zapo.png" alt="Zapo-JS" height="88" />
+</div>
 
-**Base bot WhatsApp ringan & modular**, dibangun di atas [Zapo-JS](https://www.npmjs.com/package/zapo-js). Arsitektur plugin yang bersih, sesi berbasis SQLite, dan hot-reload tanpa restart.
+<h1 align="center">Arasbot Base</h1>
 
-![Node](https://img.shields.io/badge/node-%3E%3D%2020-3c873a?logo=node.js&logoColor=white)
-![Zapo-JS](https://img.shields.io/badge/powered%20by-Zapo--JS-25D366?logo=whatsapp&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-blue)
+<p align="center"><strong>Base bot WhatsApp ringan & modular</strong>, dibangun di atas <a href="https://www.npmjs.com/package/zapo-js">Zapo-JS</a>. Arsitektur plugin yang bersih, sesi berbasis SQLite, dan hot-reload tanpa restart.</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/node-%3E%3D%2020-3c873a?logo=node.js&logoColor=white" alt="Node">
+  <img src="https://img.shields.io/badge/powered%20by-Zapo--JS-25D366?logo=whatsapp&logoColor=white" alt="Zapo-JS">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
+</p>
 
 ---
 
