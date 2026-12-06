@@ -1,11 +1,7 @@
 <div align="center">
-  <table>
-    <tr>
-      <td valign="middle"><img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="140"></td>
-      <td valign="middle"><h1>&nbsp;×&nbsp;</h1></td>
-      <td valign="middle"><img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="140"></td>
-    </tr>
-  </table>
+  <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="140">
+  &nbsp;&nbsp;<img src="https://api.iconify.design/lucide/x.svg?color=%238b949e" alt="x" height="140">&nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="140">
 </div>
 
 <h1 align="center">Arasbot Base</h1>
@@ -19,6 +15,24 @@
 </p>
 
 ---
+
+## ⚡ Quick Start
+
+```bash
+# 1. Clone repository
+git clone https://github.com/Fyyless/Arasbot-Base.git
+cd Arasbot-Base
+
+# 2. Install dependency
+npm install
+
+# 3. Sesuaikan settings.js (owner, botNumber, usePairingCode, dll)
+
+# 4. Jalankan bot
+npm start
+```
+
+Saat pertama dijalankan, masukkan **kode pairing** yang tampil di terminal ke WhatsApp (atau scan QR bila `usePairingCode: false`). Sesi tersimpan di `session/`, jadi restart berikutnya langsung tersambung. Detail lengkap ada di [Instalasi](#instalasi), [Konfigurasi](#konfigurasi), dan [Menjalankan](#menjalankan).
 
 ## Tentang
 
