@@ -12,9 +12,9 @@
 
 // Informasi Bot & Owner
 const NAME_BOT = 'Arasbot'
-const NOMOR_BOT = '6285124961927' // Ganti dengan nomor WhatsApp bot kamu
+const NOMOR_BOT = '628xxxxxxxxxx' // Ganti dengan nomor WhatsApp bot kamu
 const NAME_OWNER = 'Les'
-const NOMOR_OWNER = '6282230763702' // Ganti dengan nomor WhatsApp kamu
+const NOMOR_OWNER = '628xxxxxxxxxx' // Ganti dengan nomor WhatsApp kamu
 
 // Konfigurasi Koneksi Bot
 const CONNECTION_PAIRING = true // Jika true, bot akan menggunakan pairing code untuk koneksi, jika false, bot akan menggunakan QR code

@@ -147,8 +147,8 @@ Semua pengaturan terpusat di `settings.js`:
 | --- | --- | --- |
 | `botName` | `Arasbot` | Nama bot |
 | `ownerName` | `Les` | Nama owner |
-| `owner` | `6282230763702` | Nomor owner (tanpa `+`) |
-| `botNumber` | `6282359613490` | Nomor WhatsApp bot |
+| `owner` | `628xxxxxxxxxx` | Nomor owner (tanpa `+`) |
+| `botNumber` | `628xxxxxxxxxx` | Nomor WhatsApp bot |
 | `usePairingCode` | `true` | `true` = pairing code, `false` = QR |
 | `customPairing` | `DEVLESEX` | 8 karakter pairing custom (tanpa I, O, U, 0) atau kosongkan |
 | `prefixes` | `['.', '#', '!', '/']` | Prefix command |
