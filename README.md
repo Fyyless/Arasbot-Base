@@ -11,6 +11,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/node-%3E%3D%2020-3c873a?logo=node.js&logoColor=white" alt="Node">
   <img src="https://img.shields.io/badge/powered%20by-Zapo--JS-25D366?logo=whatsapp&logoColor=white" alt="Zapo-JS">
+  <a href="https://api.arasbot.my.id"><img src="https://img.shields.io/badge/sponsor-REST%20API%20Arasbot-orange" alt="Sponsor: REST API Arasbot"></a>
   <img src="https://img.shields.io/badge/license-MIT-blue" alt="License">
 </p>
 
@@ -320,6 +321,16 @@ Pesan yang dikirim saat bot mati (offline queue) **tidak** dibalas. Guard beruru
 4. Belum/habis terhubung — buang.
 5. Tanpa timestamp — buang.
 6. Timestamp sebelum waktu connect — buang.
+
+## Sponsor
+
+Proyek ini didukung oleh **REST API Arasbot** — layanan API yang menjadi sponsor pengembangan bot ini.
+
+<p align="center">
+  <a href="https://api.arasbot.my.id"><img src="https://img.shields.io/badge/REST%20API-Arasbot-orange?style=for-the-badge" alt="REST API Arasbot"></a>
+</p>
+
+🔗 **https://api.arasbot.my.id**
 
 ## Lisensi
 
