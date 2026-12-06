@@ -1,30 +1,106 @@
 # Arasbot Base
 
-Base bot WhatsApp minimalis, ditenagai [Zapo-JS](https://www.npmjs.com/package/zapo-js). Repo ini adalah versi bersih: **hanya berisi plugin kategori `bot`** — sisa logika fitur lain sudah dicabut.
+**Base bot WhatsApp ringan & modular**, dibangun di atas [Zapo-JS](https://www.npmjs.com/package/zapo-js). Arsitektur plugin yang bersih, sesi berbasis SQLite, dan hot-reload tanpa restart.
+
+![Node](https://img.shields.io/badge/node-%3E%3D%2020-3c873a?logo=node.js&logoColor=white)
+![Zapo-JS](https://img.shields.io/badge/powered%20by-Zapo--JS-25D366?logo=whatsapp&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+---
+
+## Tentang
+
+Arasbot adalah framework bot WhatsApp yang menitikberatkan pada **kesederhanaan** dan **modularitas**. Semua command adalah plugin mandiri — cukup drop satu file `.js` ke folder kategori, dan loader otomatis mengenalinya (plus hot-reload, tanpa perlu restart).
+
+Proyek ini memakai **ESM** (`"type": "module"`), menyimpan sesi WhatsApp di SQLite, serta menyediakan utilitas bawaan: cooldown/anti-spam, kontrol akses, laporan error, link preview, dan auto-cleaner memori.
 
 ## Fitur
 
-- Koneksi WhatsApp via **pairing code** atau **QR**, sesi disimpan di SQLite (`session/session.sqlite`).
-- Loader plugin otomatis + **hot-reload** (ubah file plugin langsung dimuat ulang tanpa restart).
-- Sistem cooldown/anti-spam, kontrol akses (owner/grup/admin), laporan error ke owner.
-- Rich link preview card + forward newsletter.
-- Auto-cleaner memori (WAL checkpoint + GC) tiap 15 menit.
-- Filter offline queue ketat: pesan yang masuk sebelum bot terhubung **tidak** dibalas.
-- Baca identitas LID ⇄ nomor HP (cache kontak) + cache metadata grup.
+- **Koneksi fleksibel** — pairing code atau QR code.
+- **Arsitektur plugin** — command terpisah per file, `category` diambil dari nama folder.
+- **Hot-reload** — edit plugin langsung dimuat ulang di memori.
+- **Kontrol akses** — owner, grup, chat pribadi, admin, bot-admin.
+- **Anti-spam** — cooldown per command.
+- **Laporan error** — otomatis dikirim ke owner.
+- **Rich link preview** — card thumbnail + metadata di pesan bot, plus forward newsletter.
+- **Auto-cleaner memori** — WAL checkpoint SQLite + GC setiap 15 menit.
+- **Pemetaan LID ⇄ nomor HP** dan cache metadata grup.
+- **Filter offline queue ketat** — pesan sebelum bot terhubung tidak dibalas.
 
-### Command bawaan (`plugins/bot`)
+## Arsitektur
 
-| Command | Alias | Fungsi |
-| --- | --- | --- |
-| `ping` | `p`, `test` | Cek latency & status bot |
-| `rss` | `memory`, `mem`, `ram` | Penggunaan memori; `.rss clean` untuk pembersihan manual |
-| `runtime` | `uptime`, `rt`, `botrun` | Dashboard telemetri runtime (gambar) |
+```text
+                    ┌───────────────────────┐
+        WhatsApp ──►│  Zapo-JS (WaClient)   │
+                    └───────────┬───────────┘
+                                │  event
+          ┌─────────────────────┼─────────────────────┐
+          ▼                     ▼                     ▼
+   connectionHandler      messageHandler       groupEventHandler
+   (pairing, reconnect,   (filter offline →    (cache metadata grup)
+    status koneksi)        serialize → dispatch)
+                                │
+                                ▼
+                        processCommand()
+                     cooldown → hak akses
+                                │
+                                ▼
+                    plugin.execute(m, ctx)
+```
 
-## Kebutuhan
+**Alur pesan masuk:**
 
-- **Node.js 20+** (rekomendasi; ESM). `fs.statfsSync` butuh 18.15+.
-- npm.
-- OS: Windows / Linux / macOS.
+1. `messageHandler` menerima event `message` dari client.
+2. Pesan offline/backlog disaring (lihat *Penanganan Pesan Offline*).
+3. `handler.js` men-*serialize* event menjadi objek `m` yang kaya (teks, media, quoted, aksi reply/react).
+4. Command di-lookup dari `global.plugins`, lalu `processCommand` memeriksa cooldown & hak akses.
+5. `plugin.execute(m, ctx)` dijalankan.
+
+## Struktur Direktori
+
+```text
+.
+├── index.js                  # Bootstrap: init memori → connect
+├── handler.js                # Serializer pesan (objek m, quoted, aksi)
+├── settings.js               # Konfigurasi bot
+├── src/
+│   ├── createClient.js       # Membuat WaClient + interceptor/relay
+│   ├── connectionHandler.js  # Pairing/QR, reconnect, event koneksi
+│   ├── messageHandler.js     # Filter offline, dispatch command, loader plugin
+│   └── groupEventHandler.js  # Cache metadata grup
+├── lib/
+│   ├── loadPlugins.js        # Loader + hot-reload plugin
+│   ├── cooldown.js           # Anti-spam per command
+│   ├── errorReporter.js      # Laporan error ke owner
+│   ├── memoryManager.js      # Auto-cleaner memori (WAL + GC)
+│   ├── crmstore.js           # Store pesan (quoted, dll)
+│   ├── messageInterceptor.js # Link preview + forward newsletter
+│   ├── sendPrivateRelay.js   # Relay kirim privat selektif
+│   ├── paths.js              # Path absolut project
+│   └── utils.js              # Helper umum (formatBytes, logServerInfo, dll)
+├── db/
+│   ├── contacts.js           # Pemetaan LID ⇄ nomor HP
+│   └── groupCache.js         # Cache metadata grup
+├── plugins/
+│   └── bot/                  # Kategori plugin
+│       ├── ping.js
+│       ├── rss.js
+│       └── runtime.js
+├── session/                  # Sesi WhatsApp (gitignored)
+└── store/                    # Database SQLite (gitignored)
+```
+
+## Tech Stack
+
+| Teknologi | Peran |
+| --- | --- |
+| [Zapo-JS](https://www.npmjs.com/package/zapo-js) | Engine WhatsApp Web |
+| `@zapo-js/store-sqlite` | Penyimpanan sesi (auth, signal, session) |
+| `@zapo-js/media-utils` | Pemrosesan media (thumbnail, waveform, voice note) |
+| `better-sqlite3` | Database lokal (kontak, grup, CRM) |
+| `sharp` | Olah gambar (dashboard, thumbnail) |
+| `fluent-ffmpeg` | Konversi media (sticker) |
+| `chalk` + `qrcode-terminal` | Output konsol & QR |
 
 ## Instalasi
 
@@ -32,25 +108,29 @@ Base bot WhatsApp minimalis, ditenagai [Zapo-JS](https://www.npmjs.com/package/z
 npm install
 ```
 
+> Node.js **20+** disarankan. Bot dijalankan dengan flag `--expose-gc` (lihat `scripts.start`) agar auto-cleaner dapat memicu garbage collector.
+
 ## Konfigurasi
 
-Semua pengaturan di `settings.js`:
+Semua pengaturan terpusat di `settings.js`:
 
 | Field | Default | Keterangan |
 | --- | --- | --- |
-| `botName` / `ownerName` | Arasbot / Les | Identitas bot & owner |
+| `botName` | `Arasbot` | Nama bot |
+| `ownerName` | `Les` | Nama owner |
 | `owner` | `6282230763702` | Nomor owner (tanpa `+`) |
 | `botNumber` | `6282359613490` | Nomor WhatsApp bot |
 | `usePairingCode` | `true` | `true` = pairing code, `false` = QR |
 | `customPairing` | `DEVLESEX` | 8 karakter pairing custom (tanpa I, O, U, 0) atau kosongkan |
-| `prefixes` / `noprefix` | `['.','#','!','/']` / `true` | Prefix command |
-| `offlineSettleMs` | `5000` | Abaikan **semua** pesan selama X ms setelah connect (buang flush backlog offline). `0` = matikan |
+| `prefixes` | `['.', '#', '!', '/']` | Prefix command |
+| `noprefix` | `true` | `true` = command tanpa prefix juga direspon |
+| `self` | `false` | `true` = hanya owner yang dilayani |
+| `offlineSettleMs` | `5000` | Abaikan semua pesan selama X ms setelah connect |
 | `cooldownMs` | `3000` | Cooldown global antar command (ms) |
 | `reportErrorToOwner` | `true` | Kirim laporan error ke owner |
-| `self` | `false` | `true` = bot hanya merespon owner |
-| `sticker` | — | `packname` & `author` sticker |
-| `pesan` | — | Template balasan (tunggu/error/done/cooldown/ownerOnly/dll) |
-| `linkPreview` | — | Card preview (thumbnail, url, title, description) |
+| `sticker` | `packname`, `author` | Metadata sticker |
+| `pesan` | — | Template balasan (tunggu/error/done/cooldown/dll) |
+| `linkPreview` | — | Card preview (thumbnail, URL, judul, deskripsi) |
 | `newsletter` | — | Forward ke saluran WhatsApp |
 
 ## Menjalankan
@@ -59,7 +139,7 @@ Semua pengaturan di `settings.js`:
 npm start
 ```
 
-Saat start akan tampil banner **SERVER INFO**, lalu (kalau belum pairing) kode pairing:
+Saat start akan tampil banner spesifikasi server, lalu (bila belum paired) kode pairing:
 
 ```text
 ────────────────────────────────────────
@@ -67,8 +147,12 @@ Saat start akan tampil banner **SERVER INFO**, lalu (kalau belum pairing) kode p
 ────────────────────────────────────────
 Node      : v24.20.0
 Platform  : win32 (x64)
-CPU       : ...
-...
+CPU       : AMD Ryzen 7 7735HS
+Cores     : 16 @ 3.19 GHz
+RAM       : 10.68 GB / 15.19 GB (70.3%)
+Hostname  : Fyyless
+Uptime    : 0d 6h 20m 45s
+PID       : 820
 ────────────────────────────────────────
 
    KODE PAIRING ANDA:
@@ -76,57 +160,17 @@ CPU       : ...
 Tautkan HP dengan kode pairing di atas.
 ```
 
-> Node dijalankan dengan `--expose-gc` (lihat `scripts.start` di `package.json`) agar auto-cleaner bisa memicu GC.
+## Membuat Plugin
 
-## Struktur
-
-```text
-.
-├── index.js                  # Entry point (bootstrap + connect)
-├── handler.js                # Serializer pesan (objek m, quoted, dll)
-├── settings.js               # Konfigurasi
-├── package.json
-├── src/
-│   ├── createClient.js       # Buat WaClient + pasang interceptor/relay
-│   ├── connectionHandler.js  # Pairing/QR, reconnect, event koneksi
-│   ├── messageHandler.js     # Filter offline, dispatch command, loader plugin
-│   └── groupEventHandler.js  # Cache metadata grup
-├── lib/
-│   ├── loadPlugins.js        # Loader + hot-reload plugin
-│   ├── cooldown.js           # Anti-spam
-│   ├── errorReporter.js      # Laporan error ke owner
-│   ├── memoryManager.js      # Auto-cleaner memori
-│   ├── crmstore.js           # Store pesan (quoted/dll)
-│   ├── messageInterceptor.js # Link preview + forward newsletter
-│   ├── sendPrivateRelay.js   # Relay kirim privat selektif
-│   ├── paths.js              # Path absolut project
-│   └── utils.js              # Helper (formatBytes, logServerInfo, dll)
-├── db/
-│   ├── contacts.js           # Pemetaan LID ⇄ nomor HP
-│   └── groupCache.js         # Cache metadata grup
-├── plugins/
-│   └── bot/                  # HANYA kategori bot
-│       ├── ping.js
-│       ├── rss.js
-│       └── runtime.js
-├── session/                  # (gitignored) sesi WhatsApp
-└── store/                    # (gitignored) database SQLite
-```
-
-## Menambah Plugin
-
-Taruh file `.js` di `plugins/<kategori>/`. Loader otomatis mengenali field `command` + `execute`, dan `category` diambil dari nama folder. Hot-reload aktif — simpan file langsung dimuat.
+Buat file `.js` di bawah `plugins/<kategori>/`. Loader mendeteksi plugin dari field `command` (string) dan `execute` (function). Field `category` otomatis diisi dari nama folder. Simpan file → hot-reload langsung memuatnya.
 
 ```js
 // plugins/bot/hello.js
 export default {
   command: 'hello',
   alias: ['hai'],
-  description: 'Contoh plugin',
-  // flag opsional:
-  // onlyOwner, onlyGroup, onlyPrivate, onlyAdmin, onlyBotAdmin -> true
-  // wait -> kirim pesan "tunggu" dulu, typing -> indikator mengetik
-  typing: true,
+  description: 'Contoh plugin sapaan',
+  typing: true, // tampilkan status "mengetik"
 
   async execute(m, { client, args, plugins }) {
     await m.reply(`Halo ${m.pushName}! Argumen: ${args.join(' ')}`)
@@ -136,12 +180,14 @@ export default {
 
 ### Objek `m`
 
-- **Identitas**: `sender`, `pushName`, `isOwner`, `isFromMe`, `senderDevice`
-- **Chat**: `chat`, `isGroup`, `groupName`, `isAdmin`, `isBotAdmin`, `isOwnerGroup`
-- **Pesan**: `text`/`body`, `type`, `isMedia`, `mediaType`, `caption`, `mentionedJid`, `quoted`
-- **Command**: `prefix`, `command`, `args`
-- **Aksi**: `m.reply(content, opts)`, `m.react(emoji)`, `m.download()`, `m.getQuotedObj()`, `m.groupMetadata(jid)`
-- **Waktu**: `timestamp` / `timestampSeconds`
+| Bagian | Properti |
+| --- | --- |
+| Identitas | `sender`, `pushName`, `isOwner`, `isFromMe`, `senderDevice` |
+| Chat | `chat`, `isGroup`, `groupName`, `isAdmin`, `isBotAdmin`, `isOwnerGroup` |
+| Pesan | `text` / `body`, `type`, `isMedia`, `mediaType`, `caption`, `mentionedJid`, `quoted` |
+| Command | `prefix`, `command`, `args` |
+| Aksi | `m.reply(content, opts)`, `m.react(emoji)`, `m.download()`, `m.getQuotedObj()`, `m.groupMetadata(jid)` |
+| Waktu | `timestamp` / `timestampSeconds` |
 
 ### Flag plugin
 
@@ -151,26 +197,29 @@ export default {
 | `onlyGroup` / `groupOnly` | Hanya di grup |
 | `onlyPrivate` / `privateOnly` | Hanya di chat pribadi |
 | `onlyAdmin` / `adminOnly` | Hanya admin grup |
-| `onlyBotAdmin` / `botAdminOnly` | Bot harus admin |
+| `onlyBotAdmin` / `botAdminOnly` | Bot harus admin grup |
 | `wait` | Kirim pesan "tunggu" sebelum eksekusi |
-| `typing` | Tampilkan status "mengetik" selama eksekusi |
+| `typing` | Status "mengetik" selama eksekusi |
+
+### Command bawaan
+
+| Command | Alias | Fungsi |
+| --- | --- | --- |
+| `ping` | `p`, `test` | Cek latency & status bot |
+| `rss` | `memory`, `mem`, `ram` | Penggunaan memori (`.rss clean` untuk pembersihan) |
+| `runtime` | `uptime`, `rt`, `botrun` | Dashboard telemetri runtime (gambar) |
 
 ## Penanganan Pesan Offline
 
-Repo ini memakai mode **ketat**: pesan yang dikirim saat bot mati (offline queue) **selalu dibuang**, tidak ada opsi membalas pesan lama. Guard berurutan di `src/messageHandler.js`:
+Pesan yang dikirim saat bot mati (offline queue) **tidak** dibalas. Guard berurutan di `src/messageHandler.js`:
 
-1. **Grace window** — selama `offlineSettleMs` ms pertama setelah connect, semua pesan dibuang (menelan flush backlog).
-2. `event.offline` — dibuang bila stanza ditandai offline.
-3. `offline_resume` — dibuang selama WA masih mem-flush antrean.
-4. Belum/habis connected — dibuang.
-5. Tanpa timestamp — dibuang.
-6. Timestamp sebelum connect — dibuang.
-
-## Catatan
-
-- `session/`, `store/`, `node_modules/` masuk `.gitignore` — jangan sampai ter-commit (berisi kredensial sesi & database).
-- `node_modules` dari Zapo-JS **tidak** di-patch lagi oleh repo ini (tidak ada patch otomatis saat install).
+1. **Grace window** — selama `offlineSettleMs` ms pertama setelah connect, semua pesan dibuang.
+2. `event.offline` — buang bila stanza ditandai offline.
+3. `offline_resume` — buang selama WA masih mem-flush antrean.
+4. Belum/habis terhubung — buang.
+5. Tanpa timestamp — buang.
+6. Timestamp sebelum waktu connect — buang.
 
 ## Lisensi
 
-Lihat [LICENSE](./LICENSE).
+Dirilis di bawah [MIT License](./LICENSE) © 2026 Fyyless.
