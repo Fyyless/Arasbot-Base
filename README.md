@@ -23,6 +23,7 @@ Proyek ini memakai **ESM** (`"type": "module"`), menyimpan sesi WhatsApp di SQLi
 - **Anti-spam** — cooldown per command.
 - **Laporan error** — otomatis dikirim ke owner.
 - **Rich link preview** — card thumbnail + metadata di pesan bot, plus forward newsletter.
+- **Pesan interaktif** — Button, Button V2, Carousel, AIRich, native flow, dan SPR (Send Private Relay).
 - **Auto-cleaner memori** — WAL checkpoint SQLite + GC setiap 15 menit.
 - **Pemetaan LID ⇄ nomor HP** dan cache metadata grup.
 - **Filter offline queue ketat** — pesan sebelum bot terhubung tidak dibalas.
@@ -75,7 +76,8 @@ Proyek ini memakai **ESM** (`"type": "module"`), menyimpan sesi WhatsApp di SQLi
 │   ├── memoryManager.js      # Auto-cleaner memori (WAL + GC)
 │   ├── crmstore.js           # Store pesan (quoted, dll)
 │   ├── messageInterceptor.js # Link preview + forward newsletter
-│   ├── sendPrivateRelay.js   # Relay kirim privat selektif
+│   ├── messageBuilder.js     # Builder pesan interaktif (Button, Carousel, AIRich, SPR)
+│   ├── sendPrivateRelay.js   # Relay kirim privat selektif (SPR)
 │   ├── paths.js              # Path absolut project
 │   └── utils.js              # Helper umum (formatBytes, logServerInfo, dll)
 ├── db/
@@ -208,6 +210,79 @@ export default {
 | `ping` | `p`, `test` | Cek latency & status bot |
 | `rss` | `memory`, `mem`, `ram` | Penggunaan memori (`.rss clean` untuk pembersihan) |
 | `runtime` | `uptime`, `rt`, `botrun` | Dashboard telemetri runtime (gambar) |
+
+## Pesan Interaktif
+
+Base ini sudah mendukung **pesan interaktif WhatsApp** lewat `lib/messageBuilder.js` (MessageBuilder v4.7) dan **SPR** lewat `lib/sendPrivateRelay.js`. Plugin tinggal meng-import-nya.
+
+**Export `lib/messageBuilder.js`:**
+
+| Export | Fungsi |
+| --- | --- |
+| `Button` | Native flow buttons: `quick_reply`, `cta_url`, `cta_copy`, `cta_call`, `single_select`, dll. |
+| `ButtonV2` | Varian button generasi kedua (payload lebih fleksibel). |
+| `Carousel` | Kartu geser horizontal berisi beberapa `Button`/card. |
+| `AIRich` | Meta AI Rich response: teks, gambar, video, code block, tabel, produk, post, reels, widget, source, footer action — plus **live edit** (`sendEdit`) dan loading state. |
+| `Toolkit` | Utilitas pembantu builder. |
+| `generateWAMessageFromContent`, `prepareWAMessageMedia`, `generateMessageIDV2`, `relayWAMessage` | Kompatibilitas Baileys: bangun payload, siapkan media, buat message ID, relay pesan. |
+
+**SPR** (`lib/sendPrivateRelay.js`) mengirim pesan grup secara privat ke target terpilih (`sPR` / `sendPrivateRelay`), dengan resolusi LID ⇄ nomor HP otomatis.
+
+Contoh — native flow button:
+
+```js
+import { Button } from '../../lib/messageBuilder.js'
+
+export default {
+  command: 'menu',
+  async execute(m, { client }) {
+    const btn = new Button(client)
+      .setTitle('🚀 Menu Bot')
+      .setBody('Pilih aksi di bawah ini:')
+      .setFooter('Arasbot x Zapo-JS')
+      .addButton('quick_reply', { display_text: '▶️ Ping', id: '.ping' })
+      .addButton('cta_url', { display_text: '🌐 Website', url: 'https://example.com' })
+      .addButton('cta_copy', { display_text: '📋 Salin Kode', copy_code: 'ARASBOT2026' })
+
+    return btn.send(m.chat)
+  }
+}
+```
+
+Contoh — Carousel (komposisi `Button.toCard()`):
+
+```js
+import { Button, Carousel } from '../../lib/messageBuilder.js'
+
+const card = await new Button(client)
+  .setTitle('Produk 1')
+  .setBody('Detail item pertama')
+  .setFooter('Rp 50.000')
+  .setImage('https://placehold.co/600x400/png')
+  .addButton('quick_reply', { display_text: 'Beli', id: '.beli 1' })
+  .addButton('cta_url', { display_text: 'Detail', url: 'https://example.com' })
+  .toCard()
+
+await new Carousel(client)
+  .setBody('Contoh pesan Carousel interaktif')
+  .setFooter('Arasbot Carousel')
+  .addCard([card])
+  .send(m.chat)
+```
+
+Contoh — AIRich dengan live edit:
+
+```js
+import { AIRich } from '../../lib/messageBuilder.js'
+
+const ai = new AIRich(client)
+  .setTitle('Meta AI Assistant')
+  .addText('Halo! Berikut contoh kode:')
+  .addCode('javascript', `async function ping() {\n  return 'pong'\n}`)
+  .addSuggest(['Mulai Tour', 'Coba Carousel'])
+
+await ai.send(m.chat)
+```
 
 ## Penanganan Pesan Offline
 
