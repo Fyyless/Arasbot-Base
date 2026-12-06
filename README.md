@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="assets/arasbot.png" alt="Arasbot" height="88" />
+  <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="88" />
   &nbsp;&nbsp;&nbsp;×&nbsp;&nbsp;&nbsp;
-  <img src="assets/zapo.png" alt="Zapo-JS" height="88" />
+  <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="88" />
 </div>
 
 <h1 align="center">Arasbot Base</h1>
