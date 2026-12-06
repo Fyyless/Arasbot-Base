@@ -1,7 +1,11 @@
 <div align="center">
-  <img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="88" />
-  &nbsp;&nbsp;&nbsp;×&nbsp;&nbsp;&nbsp;
-  <img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="88" />
+  <table>
+    <tr>
+      <td valign="middle"><img src="https://api.arasbot.my.id/favicon.ico" alt="Arasbot" height="140"></td>
+      <td valign="middle"><h1>&nbsp;×&nbsp;</h1></td>
+      <td valign="middle"><img src="https://raw.githubusercontent.com/vinikjkkj/zapo-docs/master/logo/zapo-mark.png" alt="Zapo-JS" height="140"></td>
+    </tr>
+  </table>
 </div>
 
 <h1 align="center">Arasbot Base</h1>
