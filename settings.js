@@ -18,7 +18,6 @@ const NOMOR_OWNER = '6282230763702' // Ganti dengan nomor WhatsApp kamu
 
 // Konfigurasi Koneksi Bot
 const CONNECTION_PAIRING = true // Jika true, bot akan menggunakan pairing code untuk koneksi, jika false, bot akan menggunakan QR code
-const MAX_MESSAGE_AGE = 0 // 0 = buang semua pesan dari offline queue (saat bot mati). >0 = batas umur pesan (detik) yang masih dibales
 const OFFLINE_SETTLE_MS = 5000 // Setelah connect, abaikan SEMUA pesan selama X ms untuk buang flush backlog offline (0 = matikan)
 const CUSTOM_PAIRING = 'DEVLESEX' // 8 karakter alfanumerik (tanpa I, O, U, 0) atau kosongkan
 const NO_PREFIX = true // Jika true, bot akan merespon semua pesan tanpa prefix, jika false, bot hanya merespon pesan dengan prefix yang ditentukan
@@ -67,7 +66,6 @@ export const settings = {
   reportErrorToOwner: REPORT_ERROR,
   usePairingCode: CONNECTION_PAIRING,
   customPairing: CUSTOM_PAIRING,
-  maxMessageAge: MAX_MESSAGE_AGE,
   offlineSettleMs: OFFLINE_SETTLE_MS,
   botNumber: NOMOR_BOT,
   sticker: {

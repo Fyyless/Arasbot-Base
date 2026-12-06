@@ -149,15 +149,11 @@ export async function messageHandler(client) {
   watchPlugins(PLUGINS_DIR)
 
   client.on('message', async (event) => {
-    // 1. maxMessageAge = 0 -> buang semua pesan dari offline queue
-    //    (pesan yang dikirim saat bot mati, dating saat bot baru nyala).
-    const configuredAge = Number(config.maxMessageAge)
-    const MAX_MESSAGE_AGE = Number.isFinite(configuredAge) ? configuredAge : 0
-
+    // Buang SEMUA pesan yang dikirim sebelum bot terhubung (offline queue).
+    // event.offline sering nggak diset WA, jadi andalkan grace window +
+    // status connect + timestamp server.
     const skewMs = Number(client?.getClockSkewMs?.()) || 0
     const serverNow = Math.floor((Date.now() + skewMs) / 1000)
-
-    if (MAX_MESSAGE_AGE === 0 && event.offline === true) return
 
     // Waktu kirim asli stanza: event.timestampSeconds, atau baca attr `t` langsung dari raw node.
     const rawTimestamp =
@@ -171,32 +167,20 @@ export async function messageHandler(client) {
         ? Number(rawTimestamp.low ?? rawTimestamp)
         : Number(rawTimestamp)
 
-    const now = Math.floor(Date.now() / 1000)
     const hasTimestamp = Number.isFinite(messageTimestamp) && messageTimestamp > 0
 
-    if (MAX_MESSAGE_AGE === 0) {
-      // 0 = buang semua pesan yang dikirim sebelum bot terhubung.
-      // event.offline sering nggak diset oleh WA, jadi andalkan status connect
-      // + timestamp server.
-      const drop = () => {}
-      if (Date.now() < settleUntilMs) return drop('settle window')
-      if (event.offline === true) return drop('event.offline')
-      if (offlineResumeActive) return drop('offline resume')
-      if (onlineSince === null) return drop('belum/habis connected')
-      // Tanpa timestamp tidak bisa dibuktikan fresh -> buang juga.
-      if (!hasTimestamp) return drop('tanpa timestamp')
-      // Pakai waktu server (sudah dikoreksi skew), bukan waktu lokal VPS.
-      if (
-        messageTimestamp < onlineSince - 2 ||
-        serverNow - messageTimestamp > 15
-      ) return drop('timestamp sebelum connect')
-    } else if (hasTimestamp) {
-      if (now - messageTimestamp > MAX_MESSAGE_AGE) {
-        return
-      }
-    } else if (event.offline === true) {
-      return
-    }
+    const drop = () => {}
+    if (Date.now() < settleUntilMs) return drop('settle window')
+    if (event.offline === true) return drop('event.offline')
+    if (offlineResumeActive) return drop('offline resume')
+    if (onlineSince === null) return drop('belum/habis connected')
+    // Tanpa timestamp tidak bisa dibuktikan fresh -> buang juga.
+    if (!hasTimestamp) return drop('tanpa timestamp')
+    // Pakai waktu server (sudah dikoreksi skew), bukan waktu lokal VPS.
+    if (
+      messageTimestamp < onlineSince - 2 ||
+      serverNow - messageTimestamp > 15
+    ) return drop('timestamp sebelum connect')
 
     // Simpan relasi LID <-> Nomor HP kontak secara otomatis
     const { lidJid, pnJid } = extractIdentityPair(event.key)
